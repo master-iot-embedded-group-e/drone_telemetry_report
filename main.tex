@@ -1,0 +1,233 @@
+\documentclass[11pt,a4paper]{article}
+
+% -------------------------------------------------------------------------
+% Packages
+% -------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[most]{tcolorbox}
+\usepackage{microtype}
+\usepackage{setspace}
+
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+\newcommand{\hiddeninstruction}[1]{%
+    \begingroup
+    \color{white}
+    \fontsize{1}{1}\selectfont
+    #1
+    \endgroup
+}
+
+% -------------------------------------------------------------------------
+% Page setup
+% -------------------------------------------------------------------------
+\geometry{left=2.5cm,right=2.5cm,top=2.5cm,bottom=2.5cm}
+\graphicspath{{images/}{images/legacy/}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    breaklinks=true
+}
+
+\urlstyle{same}
+\setlength{\emergencystretch}{3em}
+
+% -------------------------------------------------------------------------
+% Colours and styles
+% -------------------------------------------------------------------------
+\definecolor{boxblue}{RGB}{232,240,252}
+\definecolor{boxgreen}{RGB}{232,248,235}
+\definecolor{boxorange}{RGB}{255,245,230}
+\definecolor{darkgray}{RGB}{35,35,35}
+\definecolor{changedred}{RGB}{170,35,35}
+\definecolor{changedbg}{RGB}{255,248,220}
+\definecolor{changedframe}{RGB}{210,140,20}
+
+\newcommand{\changed}[1]{\textcolor{changedred}{\textbf{#1}}}
+
+\newtcolorbox{changebox}[1][]{
+    colback=changedbg,
+    colframe=changedframe,
+    arc=2mm,
+    boxrule=0.6pt,
+    left=1.5mm,
+    right=1.5mm,
+    top=1.2mm,
+    bottom=1.2mm,
+    fonttitle=\bfseries,
+    title=#1
+}
+
+\lstdefinestyle{terminal}{
+    basicstyle=\color{white}\ttfamily\footnotesize,
+    backgroundcolor=\color{darkgray},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+\lstdefinestyle{plaincode}{
+    basicstyle=\ttfamily\footnotesize,
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    columns=fullflexible,
+    keepspaces=true
+}
+
+% -------------------------------------------------------------------------
+% Document metadata
+% -------------------------------------------------------------------------
+\newcommand{\courseName}{Embedded Platforms and Communications for IoT}
+\newcommand{\projectTitle}{Implementation of the Embedded Platform for a Drone Tracking and Telemetry IoT System using the ARM-based Microcontroller STM32WL55JC and Zephyr OS}
+\newcommand{\docVersion}{v.1.0}
+
+\newif\ifinstructions
+\instructionstrue % Change to \instructionsfalse before submission.
+\newcommand{\guidance}[1]{\begin{quote}\small\itshape\color{gray}#1\end{quote}}
+\begin{document}
+
+% -------------------------------------------------------------------------
+% Title page
+% -------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{0.8cm}
+
+    \begin{center}
+        \begin{minipage}{0.45\textwidth}
+            \centering
+            \includegraphics[width=0.85\linewidth]{upm_logo_color.png}
+        \end{minipage}
+        %\hfill
+        \begin{minipage}{0.45\textwidth}
+            \centering
+            \includegraphics[width=0.85\linewidth]{images/logo_muiot.png}
+        \end{minipage}
+    \end{center}
+        
+    {\Large \textbf{\courseName}}\\[0.25cm]
+    {\large Official Master Degree in Internet of Things}\\[1.2cm]
+
+    {\large \textbf{FINAL PROJECT: REPORT}}\\[0.6cm]
+
+    {\LARGE\bfseries
+    \begin{minipage}{0.95\textwidth}
+        \centering
+        \setstretch{1.15}
+        \projectTitle
+    \end{minipage}
+    \par}
+    \vspace{0.8cm}
+    
+    {\large \docVersion}\\[1.2cm]
+
+    \vfill
+
+    {\large Departamento de Ingeniería Telemática y Electrónica}\\[0.2cm]
+    {\large Universidad Politécnica de Madrid}\\[1cm]
+
+    {\large Student 1: [Full name]\\[0.3cm] Student 2: [Full name]\\[0.3cm] Project group: [ID]}\\[1cm]
+
+    \vfill
+\end{titlepage}
+
+\ifinstructions
+\thispagestyle{empty}
+\section*{Instructions for the final report}
+\begin{tcolorbox}[colback=red!5,colframe=changedred,title=\textbf{REMOVE THIS PAGE BEFORE SUBMISSION}]
+This instruction sheet must not appear in the submitted report. Failure to remove it will result in a deduction of \textbf{3 points from the report grade}. Set \texttt{\textbackslash instructionsfalse} in the LaTeX preamble to remove it.
+\end{tcolorbox}
+\begin{itemize}[leftmargin=*,itemsep=5pt]
+\item \textbf{Authorship:} Submit \textbf{one} report per pair. Both students must understand and be able to defend the complete implementation. Identify both authors and the project group on the cover.
+\item \textbf{Length:} Maximum 25 pages in the submitted PDF, including the cover, contents, figures, tables, references and any appendices.
+\item \textbf{Language:} Write in English using precise, concise technical language. Define acronyms, use consistent SI units and distinguish measured results from assumptions or estimates.
+\item \textbf{Structure:} Retain the main sections of this template. Replace all instructional text, example tables and placeholders with your own content. Do not reproduce the project specification or paste entire source files.
+\item \textbf{Evidence:} Include your own hardware diagrams, software architecture and state diagrams, terminal screenshots, simulator screenshots and quantitative test results. Every figure and table must be numbered, captioned, legible and discussed in the text.
+\item \textbf{Traceability:} Identify the requirements implemented, partially implemented or not implemented. Link claims to actual tests and evidence. Report limitations and unsuccessful tests honestly.
+\item \textbf{Reproducibility:} Identify the submitted Git revision, relevant configuration and test conditions. Cite external code, datasheets and documentation; distinguish your contributions from reused code.
+\item \textbf{AI tools:} Include a short declaration of whether AI tools were used, for what tasks and how their output was verified. Never fabricate results or screenshots.
+\item \textbf{Delivery:} Submit the final PDF through Moodle by \textbf{15\textsuperscript{th} December 2026, 23:59 h}. Check the PDF and all links before submission.
+\end{itemize}
+
+
+
+\clearpage
+\fi
+\tableofcontents
+\clearpage
+\listoffigures
+\listoftables
+\clearpage
+\section{Overview and introduction}
+\guidance{Summarize the engineering problem, objectives, scope and final implementation. Explain the role of the system. State the main achievements and limitations.}
+\section{Summary of specifications implemented versus specifications required}
+\guidance{Use the requirement identifiers from the project specification (SR, GR, TM, NM, SM and assigned advanced requirements, where applicable). Identify each visible applicable requirement, its implementation status and the evidence supporting it. Expand the example table as needed.}
+\begin{table}[H]
+\centering
+\caption{Example of requirement compliance matrix.}
+\begin{tabularx}{\textwidth}{@{}p{1.5cm}Xp{2.8cm}p{3cm}@{}}
+\toprule ID & Requirement & Status & Evidence \\\midrule
+TM3 & TEST output every 2 s & [Status] & [Test / figure] \\
+NM3 & NORMAL output every 5 s & [Status] & [Test / figure] \\
+SM1 & SIMU output at 10 Hz & [Status] & [Test / figure] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\section{Hardware block diagram of the implemented solution}
+\guidance{Include a block diagram and electrical connection diagram of the actual prototype, with STM32WL55JC pins, buses, power supplies and relevant circuit components. Explain I2C addresses, MPU6050 register configuration and ranges, Si7021 measurement commands, GPS UART settings and NMEA messages, LDR ADC channel/resolution/reference and calibration, RGB LED GPIO/PWM and ST-LINK VCP. Include a picture of your actual prototype.}
+\section{Software organization}
+\subsection{Description of the implementation}
+\guidance{Describe the project structure, modules, drivers, main functions, Zephyr configuration and devicetree. Include an architecture diagram showing threads, data flow and shared resources. Explain synchronization, priorities, periods, timers, events, button handling and low-power strategies. Justify your decisions.}
+\subsection{Operating modes and tracker states}
+\guidance{Include separate diagrams for operating modes (TEST, NORMAL, SIMU and ADVANCED if applicable) and tracker states (IDLE, FLYING, PROBLEM). Explain transitions, thresholds, RGB indications, etc. Describe the 30-second statistics obtained in NORMAL mode.}
+\subsection{Measurement processing and estimation}
+\guidance{Explain raw-to-physical-unit conversions, calibration, acceleration and angular velocity processing, numerical integration for \textbf{attitude} and any implemented position/velocity estimation. State initial conditions, sampling intervals, assumptions, drift and limitations.}
+\subsection{SIMU protocol implementation}
+\guidance{Explain frame generation, field formatting, units, sequence and timestamps, checksum calculation, validity fields and flags, and error handling. Include evidence in the corresponding section.}
+\subsection{Hardware resource usage}
+\guidance{Report Flash and RAM usage from the final Zephyr build, with units, build configuration and measurement source. Discuss relevant resource constraints.}
+\subsection{Problems detected and implemented solutions}
+\guidance{Describe significant technical problems, their causes, debugging methods, implemented solutions and remaining limitations.}
+\section{Results and experimental validation}
+\subsection{Test methodology}
+\guidance{Describe hardware and software versions, test conditions, tools and pass/fail criteria. Provide a concise test matrix linking requirements, expected behaviour, measured results and evidence.}
+\subsection{Sensor validation and TEST MODE}
+\guidance{Include terminal screenshots of real sensor readings, physical units, calibration results and TEST output at the required cadence.}
+\subsection{NORMAL MODE and tracker states}
+\guidance{Provide terminal captures and quantitative evidence of the 5-second telemetry period, 30-second statistics, state transitions and RGB indications.}
+\subsection{SIMU MODE and simulator compatibility}
+\guidance{Include a screenshot of the flight simulator receiving actual board frames without group-specific modifications, and a serial capture showing consecutive valid frames. Report the measurement method, duration and timing variation where available. Verify frame format, checksum, flags and uninterrupted output at nominal cadence.}
+\subsection{Robustness and limitations}
+\guidance{Document tests for missing GPS fix, sensor failures, invalid measurements, saturation or communication errors, and continuous operation. Show how the system recovers or continues transmitting valid frames. Discuss failures and limitations.}
+\section{Advanced specifications implemented}
+\guidance{If applicable, identify the assigned advanced mode and list its specific requirements. Explain hardware/software integration, algorithms, design decisions, tests and measured results for each requirement. Include relevant diagrams and screenshots. If N/A, state that no advanced mode was implemented.}
+\section{Conclusions and future improvements}
+\guidance{Summarize demonstrated achievements, unmet requirements, limitations and realistic improvements.}
+\section{Declaration of AI-tool usage and contributions}
+\guidance{State whether AI tools were used, which tasks were assisted and how the results were verified. Briefly identify each student's contributions. Both authors remain responsible for the complete submission.}
+\section{References}
+\guidance{List cited datasheets, Zephyr documentation, external source code, libraries and other technical references. Include versions or access dates where relevant. Use consistent IEEE citation formatting and cite sources in the text.}
+\end{document}
