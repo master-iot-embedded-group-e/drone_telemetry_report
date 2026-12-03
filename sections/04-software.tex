@@ -1,0 +1,13 @@
+\section{Software organization}
+\subsection{Description of the implementation}
+\guidance{Describe the project structure, modules, drivers, main functions, Zephyr configuration and devicetree. Include an architecture diagram showing threads, data flow and shared resources. Explain synchronization, priorities, periods, timers, events, button handling and low-power strategies. Justify your decisions.}
+\subsection{Operating modes and tracker states}
+\guidance{Include separate diagrams for operating modes (TEST, NORMAL, SIMU and ADVANCED if applicable) and tracker states (IDLE, FLYING, PROBLEM). Explain transitions, thresholds, RGB indications, etc. Describe the 30-second statistics obtained in NORMAL mode.}
+\subsection{Measurement processing and estimation}
+\guidance{Explain raw-to-physical-unit conversions, calibration, acceleration and angular velocity processing, numerical integration for \textbf{attitude} and any implemented position/velocity estimation. State initial conditions, sampling intervals, assumptions, drift and limitations.}
+\subsection{SIMU protocol implementation}
+\guidance{Explain frame generation, field formatting, units, sequence and timestamps, checksum calculation, validity fields and flags, and error handling. Include evidence in the corresponding section.}
+\subsection{Hardware resource usage}
+\guidance{Report Flash and RAM usage from the final Zephyr build, with units, build configuration and measurement source. Discuss relevant resource constraints.}
+\subsection{Problems detected and implemented solutions}
+\guidance{Describe significant technical problems, their causes, debugging methods, implemented solutions and remaining limitations.}
