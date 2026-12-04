@@ -1,7 +1,7 @@
 \section{Advanced specifications implemented}
 \guidance{If applicable, identify the assigned advanced mode and list its specific requirements. Explain hardware/software integration, algorithms, design decisions, tests and measured results for each requirement. Include relevant diagrams and screenshots. If N/A, state that no advanced mode was implemented.}
 
-
+Zephyr integrates the modules needed for secure boot by verfying the firm of the firmware that is being loaded. A public key written into the bootloader allows to verify a firmware binary that was signed with a private key after the firmware compilation.
 
 \subsection{Bootloader + signed binary}
 
