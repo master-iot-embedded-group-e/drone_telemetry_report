@@ -1,19 +1,19 @@
 \section{Advanced specifications implemented}
 \guidance{If applicable, identify the assigned advanced mode and list its specific requirements. Explain hardware/software integration, algorithms, design decisions, tests and measured results for each requirement. Include relevant diagrams and screenshots. If N/A, state that no advanced mode was implemented.}
 
-Zephyr integrates the modules needed for secure boot by verifying the signature of the firmware that is being loaded. A public key written into the bootloader allows the bootloader to verify a firmware binary that was signed with a private key after the firmware compilation.
+Zephyr integrates the modules needed for secure boot by verifying the signature of the firmware that is being loaded. A public key written into the bootloader allows the bootloader to verify a firmware binary that was signed with a private key after the firmware compilation~\cite{mcuboot_design,zephyr_west_sign}.
 
 \subsection{Bootloader + signed binary}
 
-Zephyr includes tools to configure the bootloader and also allows the bootloader to only accept signed images.
+Zephyr includes tools to configure the bootloader and also allows the bootloader to only accept signed images~\cite{zephyr_dfu,mcuboot_zephyr}.
 
 \subsubsection{Enable MCUboot}
 
-\code{SB_CONFIG_BOOTLOADER_MCUBOOT=y} in \code{sysbuild.conf} makes sysbuild build MCUboot as a second image next to the application. \code{sysbuild.conf} is only read when building with \code{west build --sysbuild} (see Build and flash).
+\code{SB_CONFIG_BOOTLOADER_MCUBOOT=y} in \code{sysbuild.conf} makes sysbuild build MCUboot as a second image next to the application~\cite{zephyr_sysbuild}. \code{sysbuild.conf} is only read when building with \code{west build --sysbuild} (see Build and flash).
 
 \subsubsection{Declare the flash partitions}
 
-Our board already defines the flash partitions in the \code{zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts} device tree, and those are the ones we use in this project:
+Our board already defines the flash partitions in the \code{zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts} device tree~\cite{mcuboot_zephyr}, and those are the ones we use in this project:
 
 \begin{lstlisting}[style=plaincode, tabsize=4]
 &flash0 {
@@ -47,22 +47,22 @@ Our board already defines the flash partitions in the \code{zephyr/boards/st/nuc
 \end{lstlisting}
 
 \subsubsection{Upgrade mode}
-The upgrade mode is \code{swap-using-offset}. It is the sysbuild default, so we do not need to change anything.
+The upgrade mode is \code{swap-using-offset}~\cite{mcuboot_design}. It is the sysbuild default, so we do not need to change anything.
 
 \subsubsection{What to flash}
 The build produces two images, flashed in the order of \code{flash_order} in \code{build/domains.yaml}: the bootloader
 (\code{build/mcuboot/zephyr/zephyr.hex}) and then the signed application (\code{build/drone_telemetry/zephyr/zephyr.signed.hex}).
-\code{west flash} writes both; the commands below write them one at a time.
+\code{west flash} writes both~\cite{zephyr_west_build_flash_debug}; the commands below write them one at a time.
 
 \subsubsection{Generate key for sysbuild}
-The key needs to be assigned in \code{sysbuild.conf} in \code{SB_CONFIG_BOOT_SIGNATURE_KEY_FILE}. How to:
+The key needs to be assigned in \code{sysbuild.conf} in \code{SB_CONFIG_BOOT_SIGNATURE_KEY_FILE}~\cite{mcuboot_zephyr}. How to~\cite{mcuboot_imgtool}:
 
 \begin{lstlisting}[style=terminal]
 python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
 \end{lstlisting}
 
 \subsubsection{Version}
-Follow \href{https://docs.zephyrproject.org/4.4.2/build/version/index.html#version-file}{Application version management, VERSION file}.
+Follow Application version management, VERSION file~\cite{zephyr_version_file}.
 
 \subsubsection{Command to erase memory}
 \begin{lstlisting}[style=terminal]
@@ -87,7 +87,7 @@ west flash -d build --domain drone_telemetry -r openocd \
 \subsection{Serial update (MCUmgr)}
 
 \subsubsection{Configuration}
-The MCUmgr configuration in \code{prj.conf} and the \code{zephyr,uart-mcumgr} chosen node in \code{boards/nucleo_wl55jc.overlay} follow the \href{https://docs.zephyrproject.org/4.4.2/samples/subsys/mgmt/mcumgr/smp_svr/README.html}{smp\_svr sample} (its \code{prj.conf} + \code{serial.conf}) and the \href{https://docs.zephyrproject.org/4.4.2/services/device_mgmt/smp_transport.html#uart-serial-and-console}{SMP transport over UART and console}.
+The MCUmgr~\cite{zephyr_mcumgr} configuration in \code{prj.conf} and the \code{zephyr,uart-mcumgr} chosen node in \code{boards/nucleo_wl55jc.overlay} follow the smp\_svr sample~\cite{zephyr_sample_smp_svr} (its \code{prj.conf} + \code{serial.conf}) and the SMP transport over UART and console~\cite{zephyr_smp_transport}.
 
 \subsubsection{Check the image state}
 \begin{lstlisting}[style=terminal]
@@ -117,4 +117,4 @@ smpmgr --port /dev/ttyACM0 image state-read
 tio /dev/ttyACM0
 \end{lstlisting}
 
-An image that does not confirm itself is reverted on the next reset (``Swap type: revert''). It can still be confirmed by hand with \code{smpmgr --port /dev/ttyACM0 image state-write --confirm}.
+An image that does not confirm itself is reverted on the next reset (``Swap type: revert'')~\cite{mcuboot_design}. It can still be confirmed by hand with \code{smpmgr --port /dev/ttyACM0 image state-write --confirm}~\cite{zephyr_smp_group_1}.
