@@ -1,2 +1,138 @@
 \section{Hardware block diagram of the implemented solution}
-\guidance{Include a block diagram and electrical connection diagram of the actual prototype, with STM32WL55JC pins, buses, power supplies and relevant circuit components. Explain I2C addresses, MPU6050 register configuration and ranges, Si7021 measurement commands, GPS UART settings and NMEA messages, LDR ADC channel/resolution/reference and calibration, RGB LED GPIO/PWM and ST-LINK VCP. Include a picture of your actual prototype.}
+
+The prototype is built on a NUCLEO-WL55JC board, with an STM32WL55JC microcontroller (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their interfaces, and Table~\ref{tab:hw-pins} lists every pin used.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    blk/.style={draw, rounded corners, align=center, font=\footnotesize, minimum width=3.3cm, minimum height=1cm, fill=boxblue},
+    mcu/.style={draw, rounded corners, align=center, font=\footnotesize, minimum width=4.2cm, minimum height=3.4cm, fill=boxgreen, thick},
+    bus/.style={thick, -{Stealth[length=2mm]}},
+    lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center}
+]
+\node[mcu] (mcu) {NUCLEO-WL55JC\\STM32WL55JC};
+\node[blk, left=2.2cm of mcu, yshift=1.3cm] (ldr) {LDR with power gate};
+\node[blk, left=2.2cm of mcu] (si) {Si7021 T\&H (0x40)\\MPU6050 IMU (0x68)\\(3V3, GND)};
+\node[blk, left=2.2cm of mcu, yshift=-1.3cm] (gps) {PA6H GPS receiver\\(5 V, GND)};
+\node[blk, right=2.2cm of mcu, yshift=1.3cm] (rgb) {RGB LED};
+\node[blk, right=2.2cm of mcu] (btn) {User button B1\\(active low)};
+\node[blk, right=2.2cm of mcu, yshift=-1.3cm] (vcp) {ST-LINK VCP\\(115200 8N1)};
+
+\draw[bus, <->] (ldr.east) -- (mcu.west |- ldr.east) node[lbl, midway, above] {GPIO + ADC};
+\draw[bus, <->] (si.east) -- (mcu.west) node[lbl, midway, above] {I2C};
+\draw[bus, <->] (gps.east) -- (mcu.west |- gps.east) node[lbl, midway, above] {UART};
+\draw[bus, ->] (mcu.east |- rgb.west) -- (rgb.west) node[lbl, midway, above] {GPIO};
+\draw[bus, ->] (btn.west) -- (mcu.east) node[lbl, midway, above] {GPIO IRQ};
+\draw[bus, <->] (vcp.west) -- (mcu.east |- vcp.west) node[lbl, midway, above] {UART};
+\end{tikzpicture}
+\caption{Block diagram of the implemented prototype, with the Arduino header labels used by each peripheral.}
+\label{fig:hw-block}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Interfaces and board pinout of the peripherals.}
+\label{tab:hw-pins}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{4.6cm}p{3.2cm}X@{}}
+\toprule
+Peripheral & Interface & Board pinout & Notes \\\midrule
+LDR & ADC input (A0) & A0 & 12-bit, internal reference \\
+LDR power & GPIO output, active high & D2 & Powers the LDR only during a read \\
+Si7021 and MPU6050 & I2C & D14 (SDA), D15 (SCL) & Si7021 at 0x40, MPU6050 at 0x68 \\
+PA6H GPS & USART1, 9600 baud & D1 (TX), D0 (RX) & \\
+RGB LED & GPIO outputs & D4 (red), D7 (green), D8 (blue) & Active high or low by overlay \\
+Button B1 & GPIO input with interrupt & B1 & Active low, pull-up \\
+ST-LINK VCP & LPUART1, 115200 8N1 & VCP & Console and MCUmgr \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Light-dependent resistor (LDR)}
+The LDR is a voltage divider read by ADC1 on A0. Its supply is driven from D2, so it is powered only during a read. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps the input defined when the sensor is disconnected, so a disconnected sensor reads close to 0\,V, which the firmware reports as an invalid reading.
+
+\begin{table}[H]
+\centering
+\caption{LDR connections.}
+\label{tab:hw-ldr}
+\begin{tabular}{@{}ll@{}}
+\toprule
+LDR pinout & Board pinout \\\midrule
+\texttt{-} & GND \\
+\texttt{+} & D2 \\
+\texttt{S} & A0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Si7021 temperature and humidity sensor}
+The Si7021 and the MPU6050 share the I2C bus on the Arduino header (SDA on D14, SCL on D15). The Si7021 is at address \texttt{0x40} and is powered from 3V3.
+
+\begin{table}[H]
+\centering
+\caption{Si7021 connections.}
+\label{tab:hw-si7021}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Si7021 pinout & Board pinout \\\midrule
+\texttt{VIN} & 3V3 \\
+\texttt{GND} & GND \\
+\texttt{SCL} & D15 \\
+\texttt{SDA} & D14 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{PA6H GPS receiver}
+The GPS module is a PA6H breakout (Adafruit Ultimate GPS), connected to USART1 at 9600 baud and powered at 5 V. The board TX (D1) drives the receiver RX, and the receiver TX drives the board RX (D0).
+
+\begin{table}[H]
+\centering
+\caption{PA6H GPS connections.}
+\label{tab:hw-pa6h}
+\begin{tabular}{@{}ll@{}}
+\toprule
+PA6H pinout & Board pinout \\\midrule
+\texttt{TX} & D0 \\
+\texttt{RX} & D1 \\
+\texttt{GND} & GND \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RGB status LED}
+The RGB LED uses three GPIO outputs, one per colour.
+
+\begin{table}[H]
+\centering
+\caption{RGB LED connections.}
+\label{tab:hw-rgb}
+\begin{tabular}{@{}ll@{}}
+\toprule
+LED & Board pinout \\\midrule
+Red & D4 \\
+Green & D7 \\
+Blue & D8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The LED is common-cathode (active high) on the NUCLEO board, or common-anode (active low) when the \texttt{carlos} board overlay is used.
+
+\subsection{MPU6050 inertial measurement unit}
+The MPU6050 breakout is on the same I2C bus as the Si7021 (SDA on D14, SCL on D15), at address \texttt{0x68}.
+
+\subsection{User button B1}
+The user button B1 is integrated in the board. It is active low with an internal pull-up, and generates an interrupt on each edge.
+
+\subsection{Console, programming and power}
+The ST-LINK virtual COM port carries the console at 115200 baud, 8N1. The board is programmed and debugged over SWD through the ST-LINK, and is powered from its USB connector.
+
+\subsection{Prototype photo}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{images/board.png}
+\captionsetup{width=0.85\linewidth}
+\caption{Photograph of the assembled prototype (under the IMU and Si7021 sensor there are connections for VCC, GND and I2C lines).}
+\label{fig:hw-photo}
+\end{figure}
+
