@@ -1,6 +1,6 @@
 \section{Hardware block diagram of the implemented solution}
 
-The prototype is built on a NUCLEO-WL55JC board, with an STM32WL55JC microcontroller (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their interfaces, and Table~\ref{tab:hw-pins} lists every pin used.
+The prototype is built on a NUCLEO-WL55JC board, with an STM32WL55JC microcontroller (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their buses, Figure~\ref{fig:hw-elec} shows the electrical connections with the STM32 pins, and Table~\ref{tab:hw-pins} lists every pin used.
 
 \begin{figure}[H]
 \centering
@@ -25,82 +25,93 @@ The prototype is built on a NUCLEO-WL55JC board, with an STM32WL55JC microcontro
 \draw[bus, ->] (btn.west) -- (mcu.east) node[lbl, midway, above] {GPIO IRQ};
 \draw[bus, <->] (vcp.west) -- (mcu.east |- vcp.west) node[lbl, midway, above] {UART};
 \end{tikzpicture}
-\caption{Block diagram of the implemented prototype, with the Arduino header labels used by each peripheral.}
+\caption{Block diagram of the implemented prototype.}
 \label{fig:hw-block}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\linewidth]{images/schematics.png}
+\captionsetup{width=0.8\linewidth}
+\caption{Electrical connection diagram. The board  is not a WL55JC but has the same pinout for the relevant signals. Note that the LDR breakout board used in the real prototype is shown in the image as an LDR and 10k resistor.}
+\label{fig:hw-elec}
 \end{figure}
 
 \begin{table}[H]
 \centering
-\caption{Interfaces and board pinout of the peripherals.}
+\caption{Interfaces, board labels and MCU pins of the peripherals.}
 \label{tab:hw-pins}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{4.6cm}p{3.2cm}X@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}p{4.4cm}X@{}}
 \toprule
-Peripheral & Interface & Board pinout & Notes \\\midrule
-LDR & ADC input (A0) & A0 & 12-bit, internal reference \\
-LDR power & GPIO output, active high & D2 & Powers the LDR only during a read \\
-Si7021 and MPU6050 & I2C & D14 (SDA), D15 (SCL) & Si7021 at 0x40, MPU6050 at 0x68 \\
-PA6H GPS & USART1, 9600 baud & D1 (TX), D0 (RX) & \\
-RGB LED & GPIO outputs & D4 (red), D7 (green), D8 (blue) & Active high or low by overlay \\
-Button B1 & GPIO input with interrupt & B1 & Active low, pull-up \\
-ST-LINK VCP & LPUART1, 115200 8N1 & VCP & Console and MCUmgr \\
+Peripheral & Interface & Board label (MCU pin) & Notes \\\midrule
+LDR & ADC1 channel 5, 12-bit & A0 (PB1) & Internal reference, gain 1 \\
+LDR power & GPIO output, active high & D2 (PB12) & Powers the LDR only during a read \\
+Si7021 and MPU6050 & I2C2, 400 kHz & D14 SDA (PA11), D15 SCL (PA12) & Si7021 at 0x40, MPU6050 at 0x68 \\
+PA6H GPS & USART1, 9600 8N1 & D1 TX (PB6), D0 RX (PB7) & No flow control \\
+RGB LED & GPIO outputs & D4 (PB5), D7 (PC1), D8 (PC2) & Red, green, blue; on/off only \\
+Button B1 & GPIO input, interrupt & B1 (PA0) & Active low, pull-up \\
+ST-LINK VCP & LPUART1, 115200 8N1 & PA2 TX, PA3 RX & Console and MCUmgr \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Light-dependent resistor (LDR)}
-The LDR is a voltage divider read by ADC1 on A0. Its supply is driven from D2, so it is powered only during a read. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps the input defined when the sensor is disconnected, so a disconnected sensor reads close to 0\,V, which the firmware reports as an invalid reading.
+The LDR breakout is a voltage divider read by ADC1 channel 5 (A0, PB1), with 12-bit resolution (0 to 4095), gain 1 and the internal reference. Its \texttt{+} pin is driven from D2 (PB12), which powers the divider only during a read, with a 1\,ms settling delay. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the firmware reports that as an invalid reading. Without it, A0 floats and the ADC returns an arbitrary value.
+
+The firmware converts the raw ADC value to a percentage with
+\[
+\text{light}\,[\%] = \frac{\text{raw} - \text{dark}}{\text{bright} - \text{dark}} \times 100,
+\]
+clamped to 0 to 100\,\%. The calibration points are set per board in the devicetree overlays (Table~\ref{tab:hw-ldr-cal}). Without a calibration overlay the firmware uses 0 and 4095 as the dark and bright points.
 
 \begin{table}[H]
 \centering
-\caption{LDR connections.}
-\label{tab:hw-ldr}
-\begin{tabular}{@{}ll@{}}
+\caption{LDR calibration points per board.}
+\label{tab:hw-ldr-cal}
+\begin{tabular}{@{}lll@{}}
 \toprule
-LDR pinout & Board pinout \\\midrule
-\texttt{-} & GND \\
-\texttt{+} & D2 \\
-\texttt{S} & A0 \\
+Board overlay & Dark raw & Bright raw \\\midrule
+\texttt{omar.overlay} & 3500 & 660 \\
+\texttt{carlos.overlay} & 3747 & 512 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Si7021 temperature and humidity sensor}
-The Si7021 and the MPU6050 share the I2C bus on the Arduino header (SDA on D14, SCL on D15). The Si7021 is at address \texttt{0x40} and is powered from 3V3.
+The Si7021 is at I2C address \texttt{0x40} on I2C2 (SDA on PA11, SCL on PA12, 400 kHz), and is powered from 3V3. The driver uses the no-hold measurement commands, waits 25\,ms for each conversion, and converts the 16-bit raw values as shown in Table~\ref{tab:hw-si7021-cmd}. At initialisation it reads the electronic serial number to check the device.
 
 \begin{table}[H]
 \centering
-\caption{Si7021 connections.}
-\label{tab:hw-si7021}
-\begin{tabular}{@{}ll@{}}
+\caption{Si7021 commands used by the driver.}
+\label{tab:hw-si7021-cmd}
+\begin{tabular}{@{}lll@{}}
 \toprule
-Si7021 pinout & Board pinout \\\midrule
-\texttt{VIN} & 3V3 \\
-\texttt{GND} & GND \\
-\texttt{SCL} & D15 \\
-\texttt{SDA} & D14 \\
+Command & Code & Use \\\midrule
+Measure relative humidity, no hold & \texttt{0xF5} & $\text{RH} = 125 \cdot \text{raw}/65536 - 6$ \\
+Measure temperature, no hold & \texttt{0xF3} & $T = 175.72 \cdot \text{raw}/65536 - 46.85$ \\
+Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC 0xC9} & Device check at init \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{PA6H GPS receiver}
-The GPS module is a PA6H breakout (Adafruit Ultimate GPS), connected to USART1 at 9600 baud and powered at 5 V. The board TX (D1) drives the receiver RX, and the receiver TX drives the board RX (D0).
+The PA6H is connected to USART1 at 9600 baud, 8N1, without flow control. At start-up the firmware waits 1\,s, configures the receiver with the commands in Table~\ref{tab:hw-pmtk}, and then reads NMEA sentences with a 1200\,ms timeout. It parses GGA and RMC sentences. The RMC sentences are parsed in order to obtain the date to adjust the time.
 
 \begin{table}[H]
 \centering
-\caption{PA6H GPS connections.}
-\label{tab:hw-pa6h}
+\caption{PMTK configuration commands sent to the PA6H.}
+\label{tab:hw-pmtk}
 \begin{tabular}{@{}ll@{}}
 \toprule
-PA6H pinout & Board pinout \\\midrule
-\texttt{TX} & D0 \\
-\texttt{RX} & D1 \\
-\texttt{GND} & GND \\
+Command & Effect \\\midrule
+\texttt{PMTK314} (RMC and GGA only) & Only these two sentences are output \\
+\texttt{PMTK220,1000} & Update rate 1\,Hz (500, 200 and 100\,ms for 2, 5 and 10\,Hz) \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{RGB status LED}
-The RGB LED uses three GPIO outputs, one per colour.
+The RGB LED is driven by three GPIO outputs, one per colour (Table~\ref{tab:hw-rgb}).
 
 \begin{table}[H]
 \centering
@@ -116,16 +127,30 @@ Blue & D8 \\
 \end{tabular}
 \end{table}
 
-The LED is common-cathode (active high) on the NUCLEO board, or common-anode (active low) when the \texttt{carlos} board overlay is used.
-
 \subsection{MPU6050 inertial measurement unit}
-The MPU6050 breakout is on the same I2C bus as the Si7021 (SDA on D14, SCL on D15), at address \texttt{0x68}.
+The MPU6050 is at I2C address \texttt{0x68} on the same bus as the Si7021. The driver reads WHO\_AM\_I (register \texttt{0x75}, expected \texttt{0x68}), resets the device, waits 100\,ms, and wakes it using the X-gyro clock. It then writes the configuration in Table~\ref{tab:hw-mpu} and reads 14 bytes of data from \texttt{ACCEL\_XOUT\_H} (\texttt{0x3B}).
+
+\begin{table}[H]
+\centering
+\caption{MPU6050 register configuration and ranges.}
+\label{tab:hw-mpu}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Register & Address & Value & Meaning \\\midrule
+\texttt{PWR\_MGMT\_1} & \texttt{0x6B} & \texttt{0x80}, then \texttt{0x01} & Reset, then wake with X-gyro clock \\
+\texttt{CONFIG} & \texttt{0x1A} & \texttt{4} & DLPF\_CFG 4 \\
+\texttt{SMPLRT\_DIV} & \texttt{0x19} & \texttt{0} & Binding default \\
+\texttt{GYRO\_CONFIG} & \texttt{0x1B} & FS\_SEL 3 & $\pm$2000\,\textdegree/s, 16.4\,LSB/(\textdegree/s) \\
+\texttt{ACCEL\_CONFIG} & \texttt{0x1C} & AFS\_SEL 2 & $\pm$8\,g, 4096\,LSB/g \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{User button B1}
-The user button B1 is integrated in the board. It is active low with an internal pull-up, and generates an interrupt on each edge.
+The user button B1 is on PA0 and is read as a GPIO input with an interrupt. It is active low with an internal pull-up.
 
 \subsection{Console, programming and power}
-The ST-LINK virtual COM port carries the console at 115200 baud, 8N1. The board is programmed and debugged over SWD through the ST-LINK, and is powered from its USB connector.
+The console runs on LPUART1 (PA2 TX, PA3 RX) at 115200 baud, 8N1, and is routed to the ST-LINK virtual COM port. The board is programmed and debugged over SWD through the ST-LINK.
 
 \subsection{Prototype photo}
 \begin{figure}[H]
