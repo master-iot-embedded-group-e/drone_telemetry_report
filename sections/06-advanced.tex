@@ -1,120 +1,151 @@
 \section{Advanced specifications implemented}
 \guidance{If applicable, identify the assigned advanced mode and list its specific requirements. Explain hardware/software integration, algorithms, design decisions, tests and measured results for each requirement. Include relevant diagrams and screenshots. If N/A, state that no advanced mode was implemented.}
 
-Zephyr integrates the modules needed for secure boot by verifying the signature of the firmware that is being loaded. A public key written into the bootloader allows the bootloader to verify a firmware binary that was signed with a private key after the firmware compilation~\cite{mcuboot_design,zephyr_west_sign}.
+The advanced extension assigned to the group, following our own proposal, is secure firmware update: MCUboot as a bootloader that only boots images signed with our key, and in-field update of the application over the serial port, with automatic rollback when a new image does not prove that it works~\cite{zephyr_dfu,mcuboot_design}.
 
-\subsection{Bootloader + signed binary}
+\subsection{Requirements}
 
-Zephyr includes tools to configure the bootloader and also allows the bootloader to only accept signed images~\cite{zephyr_dfu,mcuboot_zephyr}.
+The requirements below come from our proposal. The last column points to the tests in Table~\ref{tab:adv-tests}.
 
-\subsubsection{Enable MCUboot}
+\begin{table}[H]
+\centering
+\caption{Advanced requirements.}
+\label{tab:adv-req}
+\begin{tabularx}{\textwidth}{@{}p{1.2cm}X>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\toprule ID & Requirement & Verified by \\\midrule
+ADV1 & The board shall only boot application images signed with our private key (ECDSA-P256). & 0.14.0 rejected \\
+ADV2 & An image that has been modified, or that is signed with another key, shall be rejected before it replaces the running firmware, which shall keep running. & 0.13.0 and 0.14.0 rejected \\
+ADV3 & The application shall be updatable over the ST-LINK virtual COM port. & 1.0.1 upgrade \\
+ADV4 & A new image shall first run as a test; it becomes permanent only if it confirms itself, otherwise the previous image shall be restored. & 1.0.1 confirmed, 0.15.0 reverted \\
+ADV5 & The image shall only confirm itself after a health check. & 0.16.0 reverted \\
+ADV6 & Signed release images shall be produced by continuous integration, with the private key kept out of the repository. & CI workflow (Section~\ref{sec:adv-ci}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\code{SB_CONFIG_BOOTLOADER_MCUBOOT=y} in \code{sysbuild.conf} makes sysbuild build MCUboot as a second image next to the application~\cite{zephyr_sysbuild}. \code{sysbuild.conf} is only read when building with \code{west build --sysbuild} (see Build and flash).
+\subsection{Chain of trust and image format}
 
-\subsubsection{Declare the flash partitions}
+The trust is anchored in a key pair generated with \code{imgtool}~\cite{mcuboot_imgtool}. The public key is compiled into MCUboot (\code{SB_CONFIG_BOOT_SIGNATURE_KEY_FILE} in \code{sysbuild.conf}, with \code{SB_CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y})~\cite{mcuboot_zephyr}; the private key never enters the repository. After compiling the application, the build signs it~\cite{zephyr_west_sign}: the signed image is a 512-byte header (magic number, version, sizes), the code, and a TLV area holding the SHA-256 hash of header and code, the hash of the signing key and the ECDSA-P256 signature of that hash~\cite{mcuboot_design}. The image version comes from the \code{VERSION} file~\cite{zephyr_version_file}.
 
-Our board already defines the flash partitions in the \code{zephyr/boards/st/nucleo_wl55jc/nucleo_wl55jc.dts} device tree~\cite{mcuboot_zephyr}, and those are the ones we use in this project:
+MCUboot validates the image in slot 0 on every boot. When slot 1 holds an image marked for test, it validates that image too before swapping: if the hash or the signature does not match, the image is discarded and slot 0 keeps booting. This is what ADV1 and ADV2 rely on.
 
-\begin{lstlisting}[style=plaincode, tabsize=4]
-&flash0 {
-	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
+\subsection{Flash layout and the swap-using-offset algorithm}
 
-		boot_partition: partition@0 {
-			label = "mcuboot";
-			reg = <0x00000000 DT_SIZE_K(48)>;
-			read-only;
-		};
+\code{SB_CONFIG_BOOTLOADER_MCUBOOT=y} in \code{sysbuild.conf} makes sysbuild build MCUboot as a second image next to the application~\cite{zephyr_sysbuild}. The flash partitions are the ones already defined by the board devicetree (\code{boards/st/nucleo_wl55jc/nucleo_wl55jc.dts}), which uses the names MCUboot expects~\cite{mcuboot_zephyr} (Figure~\ref{fig:adv-flash}).
 
-		slot0_partition: partition@c000 {
-			label = "image-0";
-			reg = <0x0000c000 DT_SIZE_K(98)>;
-		};
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=0.055cm, y=1cm, font=\footnotesize]
+    \foreach \start/\size/\name/\fillc in {0/48/MCUboot/boxorange, 48/98/Slot 0 (primary)/boxblue, 146/100/Slot 1 (secondary)/boxgreen, 246/10/{}/gray!20} {
+        \draw[fill=\fillc] (\start,0) rectangle ++(\size,1);
+        \node at (\start+\size/2,0.5) {\name};
+    }
+    \node[below] at (24,0) {48 KB};
+    \node[below] at (97,0) {98 KB};
+    \node[below] at (196,0) {100 KB};
+    \node[below] at (251,0) {10 KB};
+    \node[above, font=\scriptsize\ttfamily] at (0,1) {0x00000};
+    \node[above, font=\scriptsize\ttfamily] at (48,1) {0x0C000};
+    \node[above, font=\scriptsize\ttfamily] at (146,1) {0x24800};
+    \node[above, font=\scriptsize\ttfamily] at (236,1) {0x3D800};
+    \draw[->] (251,-0.9) node[below] {storage} -- (251,-0.45);
+\end{tikzpicture}
+\caption{Flash partitions of the 256 KB STM32WL55JC flash.}
+\label{fig:adv-flash}
+\end{figure}
 
-		slot1_partition: partition@24800 {
-			label = "image-1";
-			reg = <0x00024800 DT_SIZE_K(100)>;
-		};
+The upgrade mode is \code{swap-using-offset}, the sysbuild default~\cite{mcuboot_design}. A swap, rather than an overwrite, is what makes rollback possible: the previous image is kept in slot 1 until the new one is confirmed. This algorithm also explains why slot 1 is exactly 2 KB larger than slot 0. The STM32WL55 flash is erased in 2 KB pages (\code{erase-block-size = <2048>} in the SoC devicetree), and the algorithm needs one spare sector in the secondary slot instead of a separate scratch partition. The new image is uploaded starting at the second sector of slot 1. During the swap, MCUboot copies sector $N$ of slot 0 to sector $N$ of slot 1, which is free because its contents have already moved, and then sector $N+1$ of slot 1 to sector $N$ of slot 0, and repeats until both images have been exchanged. The first sector of slot 1 is the room that lets the sectors move down one position, so the most memory-efficient layout is a secondary slot one sector larger than the primary~\cite{mcuboot_design}: $98 + 2 = 100$~KB. Swap progress is recorded in a trailer at the end of each slot (magic, \code{image_ok}, \code{copy_done}), so a swap interrupted by a reset or a power cut resumes on the next boot.
 
-		storage_partition: partition@3d800 {
-			label = "storage";
-			reg = <0x0003d800 DT_SIZE_K(10)>;
-		};
-	};
-};
+\subsection{Serial update with MCUmgr}
+
+The application runs an MCUmgr SMP server~\cite{zephyr_mcumgr}. Its configuration in \code{prj.conf} and the \code{zephyr,uart-mcumgr} chosen node in \code{boards/nucleo_wl55jc.overlay} follow the smp\_svr sample~\cite{zephyr_sample_smp_svr}. SMP frames are base64-encoded with a CRC16 and a start marker, so they can share LPUART1 with the console~\cite{zephyr_smp_transport}. On the PC side we use \code{smpmgr}~\cite{smpmgr}: \code{image upload} writes the new image into slot 1, \code{image state-write <hash>} marks it for test, and \code{image state-read} shows the state of both slots~\cite{zephyr_smp_group_1}.
+
+The new image confirms itself in \code{main()} (\code{src/main.c}, lines 93--105); \code{boot_write_img_confirmed()} sets \code{image_ok} in the trailer:
+
+\begin{lstlisting}[style=plaincode]
+main():
+    confirmed <- boot_is_img_confirmed()        // false right after a test swap
+    loop every control period:
+        run control step (FSM, report)
+        if not confirmed:
+            if MCUmgr UART is ready:            // health check
+                confirmed <- boot_write_img_confirmed() == 0
+            if confirmed:
+                print "BIN IMAGE CONFIRMED"
+            else:
+                print "BIN IMAGE NOT CONFIRMED"
+                reboot                          // MCUboot reverts on next boot
 \end{lstlisting}
 
-\subsubsection{Upgrade mode}
-The upgrade mode is \code{swap-using-offset}~\cite{mcuboot_design}. It is the sysbuild default, so we do not need to change anything.
+We chose the update port as the health check, rather than a sensor self-test, because a rollback can only fix software: \textbf{an image that confirms with a broken sensor can still be replaced, but an image that confirms without a working update port cannot} (ADV5).
 
-\subsubsection{What to flash}
-The build produces two images, flashed in the order of \code{flash_order} in \code{build/domains.yaml}: the bootloader
-(\code{build/mcuboot/zephyr/zephyr.hex}) and then the signed application (\code{build/drone_telemetry/zephyr/zephyr.signed.hex}).
-\code{west flash} writes both~\cite{zephyr_west_build_flash_debug}; the commands below write them one at a time.
+\subsection{Signed releases in continuous integration}
+\label{sec:adv-ci}
 
-\subsubsection{Generate key for sysbuild}
-The key needs to be assigned in \code{sysbuild.conf} in \code{SB_CONFIG_BOOT_SIGNATURE_KEY_FILE}~\cite{mcuboot_zephyr}. How to~\cite{mcuboot_imgtool}:
+The GitHub Actions workflow builds the firmware with sysbuild and signs it with the private key stored as the repository secret \code{MCUBOOT_SIGNING_KEY}; tagged releases publish the signed application and the bootloader as \code{.bin} and \code{.hex} files, e.g.\ release v1.0.0+0~\cite{release_v1_0_0} (ADV6). The private key is therefore needed only on the CI runner and on the machine of whoever builds a local test image.
 
-\begin{lstlisting}[style=terminal]
-python3 ../bootloader/mcuboot/scripts/imgtool.py keygen -t ecdsa-p256 -k ../root-ec-p256.pem
-\end{lstlisting}
+\subsection{Procedure}
 
-\subsubsection{Version}
-Follow Application version management, VERSION file~\cite{zephyr_version_file}.
+The first installation is done over SWD:
 
-\subsubsection{Command to erase memory}
-\begin{lstlisting}[style=terminal]
-openocd -s "$OPENOCD_DEFAULT_PATH" \
-    -f ../zephyr/boards/st/nucleo_wl55jc/support/openocd.cfg \
-    -c "reset_config srst_only srst_nogate connect_assert_srst" \
-    -c init -c "reset halt" -c "stm32l4x mass_erase 0" -c shutdown
-\end{lstlisting}
+\begin{enumerate}
+    \item Mass-erase the flash with OpenOCD (\code{stm32l4x mass_erase 0})~\cite{openocd_flash}.
+    \item Flash MCUboot and the signed application with \code{west flash}.
+\end{enumerate}
 
-\subsubsection{Command to flash the bootloader}
-\begin{lstlisting}[style=terminal]
-west flash -d build --domain mcuboot -r openocd \
-    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
-\end{lstlisting}
+Every later version is installed over the serial port, and the reset is also requested over SMP, or pressing the reset button.
 
-\subsubsection{Command to flash the signed image}
-\begin{lstlisting}[style=terminal]
-west flash -d build --domain drone_telemetry -r openocd \
-    --cmd-pre-init "reset_config srst_only srst_nogate connect_assert_srst"
-\end{lstlisting}
+\begin{enumerate}[resume]
+    \item Upload the image to slot 1: \code{smpmgr image upload zephyr.signed.bin}.
+    \item Read the hash of slot 1: \code{smpmgr image state-read}.
+    \item Mark it for test: \code{smpmgr image state-write <HASH>}.
+    \item Reset. MCUboot validates the image and swaps the slots, and the new image confirms itself.
+    \item Check that the new image is active and confirmed: \code{smpmgr image state-read}. An image that is not confirmed is reverted on the next reset~\cite{mcuboot_design}.
+\end{enumerate}
 
-\subsection{Serial update (MCUmgr)}
+\subsection{Tests and results}
+\label{sec:adv-tests}
 
-\subsubsection{Configuration}
-The MCUmgr~\cite{zephyr_mcumgr} configuration in \code{prj.conf} and the \code{zephyr,uart-mcumgr} chosen node in \code{boards/nucleo_wl55jc.overlay} follow the smp\_svr sample~\cite{zephyr_sample_smp_svr} (its \code{prj.conf} + \code{serial.conf}) and the SMP transport over UART and console~\cite{zephyr_smp_transport}.
+The tests were run on the board with the procedure above, from version 1.0.0. Each faulty image carries one deliberate defect (Table~\ref{tab:adv-tests}).
 
-\subsubsection{Check the image state}
-\begin{lstlisting}[style=terminal]
-smpmgr --port /dev/ttyACM0 image state-read
-\end{lstlisting}
+\begin{table}[H]
+\centering
+\caption{Update tests on the NUCLEO-WL55JC.}
+\label{tab:adv-tests}
+\begin{tabularx}{\textwidth}{@{}p{1.2cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule Image & Case & Req. & Observed result \\\midrule
+1.0.1 & Valid upgrade from 1.0.0 & ADV3, ADV4 & Confirmed: 1.0.1 active \\
+0.13.0 & One byte modified & ADV2 & Rejected: 1.0.1 keeps running, slot 1 is discarded \\
+0.14.0 & Signed with another key & ADV1, ADV2 & Rejected: 1.0.1 keeps running, slot 1 is discarded \\
+0.15.0 & Never confirms itself & ADV4 & Runs as a test (active, not confirmed); the next reset reverts to 1.0.1 \\
+0.16.0 & Health check fails & ADV5 & Reboots itself and is reverted at once; 1.0.1 active and confirmed \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsubsection{Manual update: test, revert, confirm}
-Build the new version in its own directory (e.g.\ \code{VERSION_MINOR = 2} $\rightarrow$ \code{-d build/v0.2.0}), then follow the steps below.
+Table~\ref{tab:adv-states} shows the slot states reported by \code{smpmgr image state-read} at the key points. After 1.0.1 has confirmed itself, slot 1 is no longer reported.
 
-The console and SMP share \code{/dev/ttyACM0}, so close \code{tio} before each \code{smpmgr} command: two programs reading one port split the bytes between them. To see the whole boot log, reset with the black RESET button while \code{tio} is open.
+\begin{table}[H]
+\centering
+\caption{Slot states reported by \texttt{smpmgr image state-read} (--- means slot 1 is not reported).}
+\label{tab:adv-states}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule Moment & Slot 0 & Slot 1 \\\midrule
+1.0.1 uploaded and marked for test & 1.0.0, active, confirmed & 1.0.1, pending \\
+1.0.1 after the reset & 1.0.1, active, confirmed & --- \\
+0.13.0 or 0.14.0 after the reset & 1.0.1, active, confirmed & --- \\
+0.15.0 after the reset & 0.15.0, active, not confirmed & 1.0.1, confirmed \\
+0.15.0 after a second reset & 1.0.1, active, confirmed & 0.15.0, not confirmed \\
+0.16.0 after the reset & 1.0.1, active, confirmed & 0.16.0, not confirmed \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\begin{lstlisting}[style=terminal]
-# 1. tio closed. Upload to slot 1 and mark it for test (HASH of slot 1 from state-read).
-smpmgr --port /dev/ttyACM0 image upload build/v0.2.0/drone_telemetry/zephyr/zephyr.signed.bin
-smpmgr --port /dev/ttyACM0 image state-read
-smpmgr --port /dev/ttyACM0 image state-write <HASH>
+\subsection{Limitations and deviations from the proposal}
 
-# 2. Open the console (exit: Ctrl-t q) and press RESET.
-#    MCUboot: "Swap type: test", swap, "Image version: v0.2.0".
-#    The app confirms itself after the first tick: "BIN IMAGE CONFIRMED".
-tio /dev/ttyACM0
-
-# 3. tio closed. state-read: new image in slot 0, active and confirmed.
-smpmgr --port /dev/ttyACM0 image state-read
-
-# 4. Open tio and press RESET: "Swap type: none", the new image stays.
-tio /dev/ttyACM0
-\end{lstlisting}
-
-An image that does not confirm itself is reverted on the next reset (``Swap type: revert'')~\cite{mcuboot_design}. It can still be confirmed by hand with \code{smpmgr --port /dev/ttyACM0 image state-write --confirm}~\cite{zephyr_smp_group_1}.
+\begin{itemize}
+    \item The specification places ADVANCED MODE in the button sequence between SIMU and TEST. Our update is not a separate mode: the SMP server accepts uploads in every operating mode, and the planned UPDATE mode (long press, magenta LED) was not implemented.
+    \item There is no independent watchdog (IWDG): an image that hangs during its test run is only reverted after a manual reset.
+    \item Downgrade prevention was deliberately left out, to avoid adding more requirements and conditions, so an older image signed with our key is accepted.
+    \item The mechanism costs memory (Figure~\ref{fig:adv-flash}): the flash available to the application drops from 246 to 98~KB, and version 1.0.1 already fills 82.82\,\% of it, leaving about 16~KB. Even so, that margin is enough for new features: according to the Zephyr ROM report~\cite{zephyr_optimization_tools}, any one of our drivers would fit in it, the largest being the IMU at about 11~KB including its maths library and the I2C driver.
+\end{itemize}
