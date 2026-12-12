@@ -1,13 +1,52 @@
 \section{Summary of specifications implemented versus specifications required}
-\guidance{Use the requirement identifiers from the project specification (SR, GR, TM, NM, SM and assigned advanced requirements, where applicable). Identify each visible applicable requirement, its implementation status and the evidence supporting it. Expand the example table as needed.}
-\begin{table}[H]
-\centering
-\caption{Example of requirement compliance matrix.}
-\begin{tabularx}{\textwidth}{@{}p{1.5cm}Xp{2.8cm}p{3cm}@{}}
+\label{sec:specs}
+
+Table~\ref{tab:compliance} gives the status of every requirement in the submitted firmware.
+\begin{longtable}{@{}p{1.3cm}>{\raggedright\arraybackslash}p{5.3cm}p{2.2cm}>{\raggedright\arraybackslash}p{5.8cm}@{}}
+\caption{Requirement compliance matrix.}
+\label{tab:compliance}\\
 \toprule ID & Requirement & Status & Evidence \\\midrule
-TM3 & TEST output every 2 s & [Status] & [Test / figure] \\
-NM3 & NORMAL output every 5 s & [Status] & [Test / figure] \\
-SM1 & SIMU output at 10 Hz & [Status] & [Test / figure] \\
+\endfirsthead
+\toprule ID & Requirement & Status & Evidence \\\midrule
+\endhead
 \bottomrule
-\end{tabularx}
-\end{table}
+\endfoot
+\multicolumn{4}{@{}l}{\textit{Sensing}} \\
+SR1 & GPS position, altitude, satellites and time & Implemented & time shown as local time; TODO \\
+SR2 & Acceleration on X, Y, Z in m/s$^2$ & Implemented & TODO \\
+SR3 & Angular velocity on X, Y, Z in deg/s & Implemented & TODO \\
+SR4 & Roll, pitch and yaw by gyroscope integration from zero & Implemented & Euler integration at 50 Hz; drift: TODO \\
+SR5 & Ambient light in \%, calibrated 0 and 100\% & Implemented & Two-point calibration; TODO \\
+SR6 & Temperature and humidity (Si7021) & Implemented & TODO \\
+SR7 & Exactly IDLE, FLYING and PROBLEM, PROBLEM first & Implemented & TODO \\
+SR8 & Telemetry over the ST-LINK virtual COM port & Implemented & TODO \\
+SR9 & Mandatory SIMU mode & Implemented & TODO \\\midrule
+\multicolumn{4}{@{}l}{\textit{General}} \\
+GR1 & Robust continuous operation & Implemented & TODO \\
+GR2 & Task partitioning and threads & Implemented & Four threads, event-driven control; TODO \\
+GR3 & Sensor errors and missing fix do not block & Implemented & Driver re-initialisation, validity flags; TODO \\
+GR4 & No motor or actuator control & Implemented & Only the RGB LED is driven \\
+GR5 & No extra text in SIMU mode & Implemented & Application logging compiled out; TODO \\
+GR6 & Minimum power consumption & Partial & ADC runtime PM, LDR powered only while sampling, event-driven threads; no Stop modes (\code{CONFIG_PM=n}); TODO \\\midrule
+\multicolumn{4}{@{}l}{\textit{TEST mode}} \\
+TM1 & Connection and sensor check & Implemented & Missing sensor printed as \code{n/a}\\
+TM2, TM3 & All values every 2 s & Implemented & TODO \\
+TM4 & Blue LED & Implemented & TODO \\
+TM5, TM6 & Content of the human-readable output & Implemented & TODO \\\midrule
+\multicolumn{4}{@{}l}{\textit{NORMAL mode}} \\
+NM1 & IMU sampling cadence & Implemented & 50 Hz \\
+NM2 & Slower GPS, light and environment updates & Implemented & GPS 1 Hz; light, temperature and humidity every 2 s \\
+NM3 & Report every 5 s & Implemented & TODO \\
+NM4 & Mean, minimum and maximum over 30 s & Implemented & TODO \\
+NM5 & Tracker state thresholds; no fix alone is not PROBLEM & Implemented & TODO \\
+NM6 & LED green, yellow, red by tracker state & Implemented & TODO \\\midrule
+\multicolumn{4}{@{}l}{\textit{SIMU mode}} \\
+SM1 & One frame every 100 ms & Implemented & TODO \\
+SM2 & Frame over the virtual COM port & Implemented & TODO \\
+SM3, SM4 & Fixed-width ASCII frame of Section 2.4 of the specification & Implemented & Simulator screenshot; TODO \\
+SM5 & Valid frames without fix or with a failed sensor & Implemented & Flag bits 0 to 3; TODO \\
+SM6 & No other serial text & Implemented & As GR5 \\
+SM7 & Dedicated LED colour & Implemented & White \\\midrule
+\multicolumn{4}{@{}l}{\textit{Advanced}} \\
+ADV1--ADV6 & Secure firmware update & Implemented & Tables~\ref{tab:adv-req} and \ref{tab:adv-tests} \\
+\end{longtable}
