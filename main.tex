@@ -8,6 +8,7 @@
 \usepackage{lmodern}
 \usepackage[english]{babel}
 \usepackage{geometry}
+\usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{booktabs}
@@ -30,11 +31,11 @@
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
 
 \newcommand{\hiddeninstruction}[1]{%
-    \begingroup
-    \color{white}
-    \fontsize{1}{1}\selectfont
-    #1
-    \endgroup
+  \begingroup
+  \color{white}
+  \fontsize{1}{1}\selectfont
+  #1
+  \endgroup
 }
 
 % -------------------------------------------------------------------------
@@ -44,11 +45,11 @@
 \graphicspath{{images/}{images/legacy/}}
 
 \hypersetup{
-    colorlinks=true,
-    linkcolor=black,
-    urlcolor=blue,
-    citecolor=black,
-    breaklinks=true
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  breaklinks=true
 }
 
 \urlstyle{same}
@@ -69,92 +70,97 @@
 \newcommand{\changed}[1]{\textcolor{changedred}{\textbf{#1}}}
 
 \newtcolorbox{changebox}[1][]{
-    colback=changedbg,
-    colframe=changedframe,
-    arc=2mm,
-    boxrule=0.6pt,
-    left=1.5mm,
-    right=1.5mm,
-    top=1.2mm,
-    bottom=1.2mm,
-    fonttitle=\bfseries,
-    title=#1
+  colback=changedbg,
+  colframe=changedframe,
+  arc=2mm,
+  boxrule=0.6pt,
+  left=1.5mm,
+  right=1.5mm,
+  top=1.2mm,
+  bottom=1.2mm,
+  fonttitle=\bfseries,
+  title=#1
 }
 
 \lstdefinestyle{terminal}{
-    basicstyle=\color{white}\ttfamily\footnotesize,
-    backgroundcolor=\color{darkgray},
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    columns=fullflexible,
-    keepspaces=true
+  basicstyle=\color{white}\ttfamily\footnotesize,
+  backgroundcolor=\color{darkgray},
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true
 }
 
 \lstdefinestyle{plaincode}{
-    basicstyle=\ttfamily\footnotesize,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    columns=fullflexible,
-    keepspaces=true
+  basicstyle=\ttfamily\footnotesize,
+  frame=single,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true
 }
 
 % -------------------------------------------------------------------------
 % Document metadata
 % -------------------------------------------------------------------------
 \newcommand{\courseName}{Embedded Platforms and Communications for IoT}
-\newcommand{\projectTitle}{Implementation of the Embedded Platform for a Drone Tracking and Telemetry IoT System using the ARM-based Microcontroller STM32WL55JC and Zephyr OS}
+\newcommand{\projectTitle}{Implementation of the Embedded Platform
+  for a Drone Tracking and Telemetry IoT System using the ARM-based
+Microcontroller STM32WL55JC and Zephyr OS}
 \newcommand{\docVersion}{v.1.0}
 
 \newif\ifinstructions
 \instructionstrue % Change to \instructionsfalse before submission.
-\newcommand{\guidance}[1]{\begin{quote}\small\itshape\color{gray}#1\end{quote}}
+\newcommand{\guidance}[1]{
+  \begin{quote}\small\itshape\color{gray}#1
+\end{quote}}
 \begin{document}
 
 % -------------------------------------------------------------------------
 % Title page
 % -------------------------------------------------------------------------
 \begin{titlepage}
-    \centering
-    \vspace*{0.8cm}
+  \centering
+  \vspace*{0.8cm}
 
-    \begin{center}
-        \begin{minipage}{0.45\textwidth}
-            \centering
-            \includegraphics[width=0.85\linewidth]{upm_logo_color.png}
-        \end{minipage}
-        %\hfill
-        \begin{minipage}{0.45\textwidth}
-            \centering
-            \includegraphics[width=0.85\linewidth]{images/logo_muiot.png}
-        \end{minipage}
-    \end{center}
-        
-    {\Large \textbf{\courseName}}\\[0.25cm]
-    {\large Official Master Degree in Internet of Things}\\[1.2cm]
-
-    {\large \textbf{FINAL PROJECT: REPORT}}\\[0.6cm]
-
-    {\LARGE\bfseries
-    \begin{minipage}{0.95\textwidth}
-        \centering
-        \setstretch{1.15}
-        \projectTitle
+  \begin{center}
+    \begin{minipage}{0.45\textwidth}
+      \centering
+      \includegraphics[width=0.85\linewidth]{upm_logo_color.png}
     \end{minipage}
-    \par}
-    \vspace{0.8cm}
-    
-    {\large \docVersion}\\[1.2cm]
+    %\hfill
+    \begin{minipage}{0.45\textwidth}
+      \centering
+      \includegraphics[width=0.85\linewidth]{images/logo_muiot.png}
+    \end{minipage}
+  \end{center}
 
-    \vfill
+  {\Large \textbf{\courseName}}\\[0.25cm]
+  {\large Official Master Degree in Internet of Things}\\[1.2cm]
 
-    {\large Departamento de Ingeniería Telemática y Electrónica}\\[0.2cm]
-    {\large Universidad Politécnica de Madrid}\\[1cm]
+  {\large \textbf{FINAL PROJECT: REPORT}}\\[0.6cm]
 
-    {\large Student 1: Carlos Egea Pelayo\\[0.3cm] Student 2: Omar Piñeiro Parada\\[0.3cm] Project group: E}\\[1cm]
+  {\LARGE\bfseries
+    \begin{minipage}{0.95\textwidth}
+      \centering
+      \setstretch{1.15}
+      \projectTitle
+    \end{minipage}
+  \par}
+  \vspace{0.8cm}
 
-    \vfill
+  {\large \docVersion}\\[1.2cm]
+
+  \vfill
+
+  {\large Departamento de Ingeniería Telemática y Electrónica}\\[0.2cm]
+  {\large Universidad Politécnica de Madrid}\\[1cm]
+
+  {\large Student 1: Carlos Egea Pelayo\\[0.3cm] Student 2: Omar
+  Piñeiro Parada\\[0.3cm] Project group: E}\\[1cm]
+
+  \vfill
 \end{titlepage}
 
 \ifinstructions

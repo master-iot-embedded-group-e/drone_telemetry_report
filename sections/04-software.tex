@@ -1,13 +1,590 @@
 \section{Software organization}
 \subsection{Description of the implementation}
-\guidance{Describe the project structure, modules, drivers, main functions, Zephyr configuration and devicetree. Include an architecture diagram showing threads, data flow and shared resources. Explain synchronization, priorities, periods, timers, events, button handling and low-power strategies. Justify your decisions.}
+The firmware runs on the NUCLEO-WL55JC under Zephyr v4.4.2 and is
+organized as a single event-driven control loop fed by three sensor
+threads. The sensors publish their latest values in mutex-protected
+snapshots, and the control thread is woken by events that tell it
+when there is something new to process.
+
+\subsubsection{Workspace topology.}
+The project uses the star topology (T2) of Zephyr's west
+workspaces~\cite{zephyr_workspaces}: the application repository is
+the manifest. Zephyr is imported with
+\texttt{import:}~\cite{zephyr_west_manifest}, and the three sensor
+drivers~\cite{module_mpu6050,module_si7021,module_pa6h} are pinned as
+separate projects under \texttt{modules/}.
+
+\subsubsection{Project structure.}
+The repository is organized as follows:
+\begin{itemize}
+  \item \texttt{src/main.c} handles initialization and the main event loop.
+  \item \texttt{src/control.c} implements the TEST/NORMAL/SIMU mode FSM and
+    the drone states (IDLE, FLYING, PROBLEM).
+  \item \texttt{src/sensors/} holds one thread per sensor group.
+  \item \texttt{src/actuators/} contains the button and RGB LED drivers.
+  \item \texttt{src/io/} contains the GPIO helpers.
+  \item \texttt{src/utils/} contains the report and NMEA parsing.
+  \item \texttt{boards/} contains the devicetree overlays.
+  \item \texttt{tests/} contains the unit tests.
+\end{itemize}
+
+\subsubsection{Zephyr configuration.}
+\texttt{prj.conf} enables the sensor, ADC, GPIO, event and logging
+subsystems~\cite{zephyr_logging}, the tickless kernel, and the power
+management policy and runtime
+PM~\cite{zephyr_pm_system,zephyr_pm_device_runtime}. MCUboot and
+MCUmgr over UART are configured in \texttt{sysbuild.conf}
+(Section~\nameref{sec:advanced}).
+
+\subsubsection{Devicetree.}
+The overlays define the aliases used by the
+drivers~\cite{zephyr_dts_howtos,zephyr_board_nucleo_wl55jc}:
+\texttt{sw0} for the button, \texttt{red}, \texttt{green} and
+\texttt{blue} for the RGB LED~\cite{zephyr_gpio}, and the LDR as an
+ADC input~\cite{zephyr_adc}. There are two overlays, one for each
+board, due to the different LED polarities and LDR calibration
+thresholds. The overlays are: \texttt{carlos.overlay} and \texttt{omar.overlay}.
+
+\subsubsection{Threads and data flow.}
+Table~\ref{tab:sw-threads} lists the threads with their priorities
+and what drives them.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Threads and their pacing. Priorities are Zephyr preemptive
+  priorities (lower value means higher priority).}
+  \label{tab:sw-threads}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Thread                                   & Priority              & Paced by
+    & Shared output                    \\
+    \midrule
+    \texttt{imu\_thread}                     & 5                     &
+    \texttt{imu\_timer}, 20 ms               & IMU snapshot,
+    posts \texttt{EV\_IMU}
+    \\
+    \texttt{main\_thread}                    & 6                     & Waits on
+    \texttt{e\_inputs}; \texttt{tick\_timer} & Calls \texttt{fsm()},
+    drives RGB and reports
+    \\
+    \texttt{ambient\_sensors\_thread}        & 7                     &
+    \texttt{ldr\_timer}, 2000 ms             & LDR and
+    Si7021 snapshots
+    \\
+    \texttt{gps\_thread}                     & 7
+    & Blocking UART
+    read, 1200 ms timeout                    & GPS snapshot
+    \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \resizebox{\linewidth}{!}{%
+    \begin{tikzpicture}[yscale=0.75,
+        th/.style={draw, rounded corners, align=center, minimum
+        width=2.4cm, minimum height=0.9cm, font=\small, fill=cyan!10},
+        sn/.style={draw, dashed, align=center, minimum width=2.4cm,
+        minimum height=0.9cm, font=\small},
+        lf/.style={dashed, gray},
+        fr/.style={draw, gray},
+        msg/.style={-{Stealth[length=2mm]}, thick},
+        rt/.style={-{Stealth[length=2mm]}, dashed},
+        lb/.style={font=\scriptsize, anchor=west},
+      ]
+      \node[th] (amb) at (0,0) {Ambient thread\\prio 7};
+      \node[th] (imu) at (3,0) {IMU thread\\prio 5};
+      \node[th] (gps) at (6,0) {GPS thread\\prio 7};
+      \node[sn] (snap) at (9,0) {Snapshots\\(mutex each)};
+      \node[th] (main) at (12,0) {Main thread\\prio 6};
+
+      \foreach \x in {0,3,6,9,12} \draw[lf] (\x,-0.45) -- (\x,-11.5);
+
+      % Ambient loop (2 s)
+      \draw[fr] (-0.9,-1.0) rectangle (2.7,-4.3);
+      \node[font=\scriptsize, anchor=north west] at (-0.85,-1.05) {loop};
+      \draw[msg] (0,-2.2) -- (0.6,-2.2) -- (0.6,-2.5) -- (0,-2.5);
+      \node[lb] at (0.7,-2.35) {ldr\_read()};
+      \draw[msg] (0,-2.8) -- (0.6,-2.8) -- (0.6,-3.1) -- (0,-3.1);
+      \node[lb] at (0.7,-2.95) {si7021\_read()};
+      \draw[msg] (0,-3.7) -- (9,-3.7);
+      \node[font=\scriptsize, anchor=south] at (5.4,-3.68) {snapshot
+      set (LDR, Si7021)};
+
+      % IMU loop (20 ms)
+      \draw[fr] (2.1,-4.7) rectangle (5.7,-7.9);
+      \node[font=\scriptsize, anchor=north west] at (2.15,-4.75) {loop};
+      \draw[msg] (3,-5.8) -- (3.6,-5.8) -- (3.6,-6.1) -- (3,-6.1);
+      \node[lb] at (3.7,-5.95) {imu\_read()};
+      \draw[msg] (3,-6.4) -- (9,-6.4);
+      \node[font=\scriptsize, anchor=south] at (7.5,-6.37)
+      {imu\_snapshot\_set()};
+      \draw[msg] (3,-7.0) -- (12,-7.0);
+      \node[font=\scriptsize, anchor=south] at (7.5,-7.1) {post EV\_IMU};
+
+      % GPS loop (1 Hz, blocking UART read)
+      \draw[fr] (5.1,-8.3) rectangle (8.7,-10.9);
+      \node[font=\scriptsize, anchor=north west] at (5.15,-8.35) {loop};
+      \draw[msg] (6,-8.8) -- (6.5,-8.8) -- (6.5,-9.1) -- (6,-9.1);
+      \node[lb] at (6.6,-8.95) {UART read};
+      \draw[msg] (6,-9.4) -- (6.5,-9.4) -- (6.5,-9.7) -- (6,-9.7);
+      \node[lb] at (6.6,-9.55) {nmea parse};
+      \draw[msg] (6,-10.3) -- (9,-10.3);
+      \node[font=\scriptsize, anchor=south] at (7.35,-10.35)
+      {gps\_snapshot\_set()};
+
+      % Main thread: waits on events, then copies snapshots and runs the FSM
+      \draw[fr] (10.6,-1.3) rectangle (13.6,-9.5);
+      \node[font=\scriptsize, anchor=north west] at (10.65,-1.35)
+      {loop: on e\_inputs};
+      \draw[msg] (12,-7.5) -- (12.6,-7.5) -- (12.6,-7.8) -- (12,-7.8);
+      \node[lb] at (12.7,-7.65) {fsm()};
+      \draw[msg] (12,-8.4) -- (9,-8.4);
+      \node[font=\scriptsize, anchor=south] at (10.5,-8.37) {snapshot\_get()};
+      \draw[rt] (9,-8.9) -- (12,-8.9);
+      \node[font=\scriptsize, anchor=south] at (11.2,-8.95) {copies};
+    \end{tikzpicture}%
+  }
+  \caption{Thread interaction. Each sensor thread writes its own
+    mutex-protected snapshot. The main thread wakes on the events
+    posted to \texttt{e\_inputs}, copies the snapshots it needs and then
+  runs the FSM.}
+  \label{fig:sw-sync}
+\end{figure}
+
+\subsubsection{Synchronization.}
+Figure~\ref{fig:sw-sync} shows when each thread writes and reads the
+snapshots. Each sensor keeps its latest data in a snapshot guarded by
+its own mutex~\cite{zephyr_kernel_h}, and readers copy it under the
+lock. Events are carried by one event group,
+\texttt{e\_inputs}~\cite{zephyr_events}. Several posts before the
+main thread runs merge into one wake-up, which is intended because
+the FSM only needs the latest state.
+
+\subsubsection{Priorities and periods.}
+Zephyr schedules the threads preemptively by
+priority~\cite{zephyr_threads,zephyr_scheduling}. The IMU thread has
+the highest application priority (5) so that its 50 Hz sampling is
+never delayed, and the main thread (6) runs right after it. The
+ambient and GPS threads (7) are the lowest priority, since the LDR is
+read every 2 s and the GPS sends one sentence per second. The
+main-loop period depends on the mode: 2 s in TEST, 5 s in NORMAL and
+100 ms in SIMU (\texttt{control.h}).
+
+\subsubsection{Timers and button.}
+The two sensor timers~\cite{zephyr_kernel_h} have no expiry function.
+Their threads wait with \texttt{k\_timer\_status\_sync()} and do the
+blocking ADC and I2C work in thread context. The button on
+\texttt{sw0}~\cite{zephyr_sample_button} triggers on both edges, but
+the interrupt only reschedules a delayable work
+item~\cite{zephyr_workqueue} with a 60 ms delay, so bounce edges
+collapse into one check. The handler posts \texttt{EV\_BUTTON} only
+on a release-to-press transition.
+
+\subsubsection{Low-power strategy.}
+\texttt{CONFIG\_TICKLESS\_KERNEL=y} removes the periodic tick, so the
+kernel only wakes for the next timer
+deadline~\cite{zephyr_scheduling}. All threads block on events,
+timers or UART reads, with no polling. The LDR power gate (PB12) is
+switched with \texttt{pm\_device\_runtime\_get()} and
+\texttt{pm\_device\_runtime\_put()} around each
+read~\cite{zephyr_pm_device_runtime}. The system policy is enabled
+(\texttt{CONFIG\_PM=y})~\cite{zephyr_pm_system}, and
+\texttt{pm\_setup()} in \texttt{main.c} locks suspend-to-idle, so the
+CPU sleeps in WFI between events and never enters Stop mode, which
+would gate the UART and I2C clocks.
+
+\subsubsection{Design decisions.}
+Sensors run in separate threads at their own rates, so the 50 Hz IMU
+is not delayed by the LDR or GPS. Mutex-guarded snapshots let the FSM
+read the latest values without waiting for a bus transaction, and
+events replace queues because the FSM needs the latest state, not a
+backlog. Work items~\cite{zephyr_workqueue} handle the button and the
+LED blink, which need delays but must not block a thread.
+
 \subsection{Operating modes and tracker states}
-\guidance{Include separate diagrams for operating modes (TEST, NORMAL, SIMU and ADVANCED if applicable) and tracker states (IDLE, FLYING, PROBLEM). Explain transitions, thresholds, RGB indications, etc. Describe the 30-second statistics obtained in NORMAL mode.}
+\subsubsection{Operating modes.}
+The button cycles through \texttt{TEST}, \texttt{NORMAL} and
+\texttt{SIMU} (Figure~\ref{fig:sw-modes});
+the firmware starts in \texttt{TEST}. ADVANCED is defined in \texttt{control.h}
+but disabled. Each mode sets the main-loop period and the RGB LED:
+\begin{itemize}
+  \item \texttt{TEST}: blue LED and a report every 2 s.
+  \item \texttt{NORMAL}: LED shows the tracker state, a report
+    every 5 s, and
+    a statistics report every 30 s.
+  \item \texttt{SIMU}: white LED (all three channels) and one binary
+    frame every 100 ms.
+\end{itemize}
+Entering \texttt{NORMAL} clears the statistics. At boot the blue LED
+blinks while
+the IMU estimates its bias during 2 s at rest.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      st/.style={draw, rounded corners, align=center, minimum width=2.6cm,
+      minimum height=1cm, font=\small},
+    ]
+    \node[st, fill=blue!15] (test) at (0,0) {\texttt{TEST}\\2 s report};
+    \node[st, fill=green!15] (normal) at (4.6,0) {\texttt{NORMAL}\\5 s
+    report\\30 s stats};
+    \node[st, fill=white] (simu) at (9.2,0) {\texttt{SIMU}\\100 ms frames};
+    \draw[-{Stealth[length=2mm]}] (test) -- node[above,
+    font=\scriptsize] {button} (normal);
+    \draw[-{Stealth[length=2mm]}] (normal) -- node[above,
+    font=\scriptsize] {button} (simu);
+    \draw[-{Stealth[length=2mm]}] (simu.north) -- ++(0,0.5) -| (test.north);
+    \node[font=\scriptsize, above] at (4.6,1) {button};
+  \end{tikzpicture}
+  \caption{Operating modes. The button cycles \texttt{TEST},
+    \texttt{NORMAL}, \texttt{SIMU} and
+  back to \texttt{TEST}.}
+  \label{fig:sw-modes}
+\end{figure}
+
+\subsubsection{Tracker states.}
+The drone state is evaluated on every IMU sample (50 Hz) in all modes,
+but the LED shows it only in NORMAL (Figure~\ref{fig:sw-states}).
+\begin{itemize}
+  \item \texttt{IDLE} (green): the initial state. Reached after 150 consecutive
+    samples (3 s) without motion.
+  \item \texttt{FLYING} (yellow): reached after 10 consecutive
+    samples (200 ms) of
+    motion, meaning that the acceleration norm differs from g by more than
+    0.5 m/s$^2$ or the rotation rate exceeds 10 deg/s.
+  \item \texttt{PROBLEM} (red): entered when any of these holds:
+    acceleration above
+    30 m/s$^2$ (impact); free fall (acceleration below 3 m/s$^2$ for 5
+    consecutive samples); roll or pitch above 60 deg for 25 samples (0.5 s);
+    IMU invalid for 10 samples; environmental sensor invalid for 150 samples
+    (3 s); GPS invalid for 250 samples (5 s).
+\end{itemize}
+An impact or free fall sets a crash flag that is held until the drone has
+been at rest for 3 s. \texttt{PROBLEM} is checked first, then
+\texttt{IDLE}, then \texttt{FLYING}. If no rule fires, the previous
+state is kept.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      st/.style={draw, rounded corners, align=center, minimum width=2.2cm,
+      minimum height=0.9cm, font=\small},
+    ]
+    \node[st, fill=green!20] (idle) at (0,0) {\texttt{IDLE}};
+    \node[st, fill=red!25] (prob) at (4.6,0) {\texttt{PROBLEM}};
+    \node[st, fill=yellow!40] (fly) at (9.2,0) {\texttt{FLYING}};
+    \draw[-{Stealth[length=2mm]}] (idle.north) -- ++(0,0.5) -| (fly.north);
+    \node[font=\scriptsize, above] at (4.6,1) {motion, 200 ms};
+    \draw[-{Stealth[length=2mm]}] (fly.south) -- ++(0,-0.5) -| (idle.south);
+    \node[font=\scriptsize, below] at (4.6,-1) {rest, 3 s};
+    \draw[-{Stealth[length=2mm]}] ($(idle.east)+(0,0.15)$) --
+    ($(prob.west)+(0,0.15)$);
+    \node[font=\scriptsize, above] at (2.3,0.15) {fault};
+    \draw[-{Stealth[length=2mm]}] ($(fly.west)+(0,0.15)$) --
+    ($(prob.east)+(0,0.15)$);
+    \node[font=\scriptsize, above] at (6.9,0.15) {fault};
+    \draw[-{Stealth[length=2mm]}] ($(prob.west)+(0,-0.15)$)
+    -- ($(idle.east)+(0,-0.15)$);
+    \node[font=\scriptsize, below] at (2.3,-0.15) {recovery};
+
+  \end{tikzpicture}
+  \caption{Tracker states.}
+  \label{fig:sw-states}
+\end{figure}
+
+\subsubsection{NORMAL statistics.}
+Every 30 s (\texttt{NORMAL\_STATS\_WINDOW\_MS}) \texttt{NORMAL} prints the mean,
+minimum and maximum of the acceleration norm and rotation rate, taken from
+each valid IMU sample, and of light, temperature and humidity, taken from
+each valid sample at the 5 s report tick (six values per window). The
+accumulators are then reset.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{images/stats.png}
+  \caption{Example of the 30-second statistics report printed in
+  \texttt{NORMAL} mode.}
+  \label{fig:sw-stats}
+\end{figure}
+
 \subsection{Measurement processing and estimation}
-\guidance{Explain raw-to-physical-unit conversions, calibration, acceleration and angular velocity processing, numerical integration for \textbf{attitude} and any implemented position/velocity estimation. State initial conditions, sampling intervals, assumptions, drift and limitations.}
+\subsubsection{Units and calibration.}
+The MPU6050 driver returns acceleration in m/s$^2$ and angular rate in
+rad/s. \texttt{imu\_read()} converts the rate to deg/s once, and all later
+processing uses these units:
+\[
+  \omega_{\mathrm{deg/s}}=\omega_{\mathrm{rad/s}}\cdot\frac{180}{\pi}
+\]
+The IMU thread samples at a nominal 20 ms
+period (50 Hz). At boot the device must stay at rest while 100 samples are
+taken (about 2 s). The thread computes:
+\begin{itemize}
+  \item the gyro bias, as the mean angular rate, which is subtracted from
+    every later sample, over $N=100$ samples:
+    \[
+      \mathbf{b}_g=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol{\omega}_i
+    \]
+  \item the gravity reference, as the mean acceleration norm:
+    \[
+      g_{\mathrm{ref}}=\frac{1}{N}\sum_{i=1}^{N}\lVert\mathbf{a}_i\rVert
+    \]
+  \item the initial roll and pitch, from the mean acceleration vector
+    (yaw starts at 0), with $\bar{\mathbf{a}}=(\bar a_x,\bar a_y,\bar a_z)$ the
+    mean acceleration:
+    \[
+      \phi_0=\operatorname{atan2}(\bar a_y,\bar a_z),\qquad
+      \theta_0=\operatorname{atan2}\!\bigl(-\bar a_x,\sqrt{\bar
+      a_y^2+\bar a_z^2}\bigr)
+    \]
+\end{itemize}
+Calibration needs at least 50 valid reads. If it fails, the bias is zero,
+the gravity reference is 9.81 m/s$^2$, the initial attitude is zero and the
+\texttt{calibrated} flag stays false.
+
+\subsubsection{Attitude.}
+Attitude is obtained by integrating the bias-corrected gyro rates with
+Euler-rate kinematics, following the reference cited in the firmware
+\cite{UCAM-CL-TR-696}. Each step uses $\Delta t$ from the kernel tick
+counter, as $\Delta t=(t_k-t_{k-1})/f_{\mathrm{clk}}$, where $f_{\mathrm{clk}}$
+is \texttt{CONFIG\_SYS\_CLOCK\_TICKS\_PER\_SEC}. The first valid sample only
+sets the time reference. With bias-corrected body rates $(p,q,r)$:
+\[
+  q_r=q\sin\phi+r\cos\phi
+\]
+\[
+  \dot\phi=p+q_r\tan\theta,\qquad
+  \dot\theta=q\cos\phi-r\sin\phi,\qquad
+  \dot\psi=\frac{q_r}{\cos\theta}
+\]
+Each angle is then advanced as $\phi_{k+1}=\phi_k+\dot\phi\,\Delta t$, and
+likewise for $\theta$ and $\psi$.
+\begin{itemize}
+  \item The cosine of the pitch is limited to 0.01 to avoid the singularity
+    at $\pm 90^\circ$.
+  \item Yaw is wrapped to $(-180^\circ, 180^\circ]$.
+  \item The published roll and pitch are relative to the initial tilt, so
+    they start at 0.
+  \item While the device is still, roll and pitch are reset to the
+    accelerometer tilt.
+\end{itemize}
+
+\subsubsection{Stillness detection and corrections.}
+The device is still when the rate is below 10 deg/s and the acceleration
+vector stays within 0.25 m/s$^2$ of its value at the start of the window
+for 25 consecutive samples (0.5 s):
+\[
+  \lVert\mathbf{a}-\mathbf{a}_{\mathrm{ref}}\rVert<0.25\ \mathrm{m/s^2},
+  \qquad \lVert\boldsymbol{\omega}\rVert<10^\circ/\mathrm{s}
+\]
+While still:
+\begin{itemize}
+  \item $\mathbf{v}\leftarrow\mathbf{0}$;
+  \item roll and pitch are reset to the
+    $\phi\leftarrow\operatorname{atan2}(a_y,a_z)$ and
+    $\theta\leftarrow\operatorname{atan2}(-a_x,\sqrt{a_y^2+a_z^2})$;
+  \item $g_{\mathrm{ref}}\leftarrow\lVert\mathbf{a}\rVert$;
+  \item if the rate is below 1 deg/s, the gyro bias moves toward the measured
+    rate with gain 0.002:
+    \[
+      \mathbf{b}_g\leftarrow\mathbf{b}_g+0.002\,(\boldsymbol{\omega}_{\mathrm{raw}}-\mathbf{b}_g)
+    \]
+\end{itemize}
+
+\subsubsection{Position and velocity.}
+Position is estimated by integrating the acceleration in the same
+loop. With $\mathbf{f}$ the measured
+body acceleration and $\mathbf{R}$ the body-to-world rotation (ZYX order,
+$c_x=\cos x$, $s_x=\sin x$):
+\[
+  \mathbf{R}=
+  \begin{pmatrix}
+    c_\psi c_\theta & c_\psi s_\theta s_\phi-s_\psi c_\phi & c_\psi
+    s_\theta c_\phi+s_\psi s_\phi\\
+    s_\psi c_\theta & s_\psi s_\theta s_\phi+c_\psi c_\phi & s_\psi
+    s_\theta c_\phi-c_\psi s_\phi\\
+    -s_\theta & c_\theta s_\phi & c_\theta c_\phi
+  \end{pmatrix}
+\]
+\[
+  \mathbf{a}_w=\mathbf{R}\,\mathbf{f}-g_{\mathrm{ref}}\,\mathbf{e}_z,\qquad
+  \mathbf{v}_{k+1}=\mathbf{v}_k+\mathbf{a}_w\,\Delta t,\qquad
+  \mathbf{p}_{k+1}=\mathbf{p}_k+\mathbf{v}_{k+1}\,\Delta t
+\]
+The velocity is updated before the position, so the position uses the new
+velocity. While still, $\mathbf{v}$ is zero, so $\mathbf{p}$ stops changing.
+\begin{itemize}
+  \item the body-frame acceleration is rotated to the world frame with the
+    current yaw, pitch and roll (Z-Y-X order);
+  \item the gravity reference is subtracted from the vertical component;
+  \item velocity and then position are integrated with forward Euler steps.
+\end{itemize}
+
+\subsubsection{Assumptions, drift and limitations.}
+\begin{itemize}
+  \item Only the gravity magnitude is calibrated. Per-axis accelerometer
+    offsets are not estimated, so any offset $\delta a$ is integrated
+    twice into position, giving an error
+    of $\tfrac12\,\delta a\,t^2$ after time $t$.
+  \item Between still windows, gyro bias error accumulates in roll and
+    pitch, so a bias error $\delta b$ gives an angle error of about
+    $\delta b\,t$.
+    There is no magnetometer, so yaw drifts without bound and the
+    heading used to rotate the acceleration is unreliable.
+  \item The zero-velocity update removes velocity error only when the device
+    is still. Position is therefore reliable only over short movements.
+  \item If an IMU read fails, the integration restarts on the next valid
+    sample, so the gap is not integrated.
+  \item The thresholds (0.25 m/s$^2$, 10 deg/s, 25 samples, 1 deg/s) are
+    fixed constants that have not been validated against flight data.
+\end{itemize}
+
 \subsection{SIMU protocol implementation}
-\guidance{Explain frame generation, field formatting, units, sequence and timestamps, checksum calculation, validity fields and flags, and error handling. Include evidence in the corresponding section.}
+The SIMU protocol is implemented in \texttt{src/utils/report.c} (frame
+formatting and flags) and \texttt{src/control.c} (sampling and output). It
+is a single ASCII line per frame, in NMEA style, sent over the console UART.
+
+\subsubsection{Frame generation and sequence.}
+In \texttt{SIMU} mode the control loop runs every
+\texttt{SIMU\_REPORT\_PERIOD\_MS} (100 ms). Each tick takes a snapshot of
+GPS, IMU, LDR and temperature/humidity, formats one frame into a fixed
+buffer and writes it byte by byte with \texttt{uart\_poll\_out()}. The
+sequence number is a 16-bit counter that increments per frame and wraps
+after 65535. The frame timestamp is \texttt{k\_uptime\_get()} in milliseconds
+since boot, not GPS or local time.
+
+\subsubsection{Frame layout and formatting.}
+The frame has 27 comma-separated fields after \texttt{\$SIMU1}, followed by
+\texttt{*}, a two-digit hexadecimal checksum and CR LF:
+\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+  columns=fullflexible]
+$SIMU1,seq,tms,fix,sats,lat,lon,alt,px,py,pz,vx,vy,vz,roll,pitch,yaw,
+ax,ay,az,gx,gy,gz,light,temp,hum,state,flags*CS<CR><LF>
+\end{lstlisting}
+Each field uses a fixed width and sign, and each value is clamped to its
+range so that the width is never exceeded. NaN is replaced by 0:
+\begin{itemize}
+  \item \texttt{seq} is 5 digits and \texttt{tms} is 10 digits.
+  \item \texttt{fix} is 1 only when the GPS is valid and has a fix.
+    \texttt{sats}
+    is 2 digits, capped at 99, and 0 without a fix.
+  \item \texttt{lat} and \texttt{lon} are signed degrees with 6 decimals,
+    stored internally in microdegrees and clamped to $\pm 90^\circ$ and
+    $\pm 180^\circ$. \texttt{alt} is in metres with 1 decimal.
+  \item Positions are in metres (\texttt{\%+08.2f}, clamped to $\pm 9999.99$),
+    velocities in m/s and attitude angles in degrees (\texttt{\%+07.2f},
+    clamped to $\pm 999.99$).
+  \item Accelerations are in m/s$^2$ (\texttt{\%+07.2f}, clamped to
+    $\pm 999.99$) and angular rates in deg/s (\texttt{\%+07.1f}, clamped to
+    $\pm 9999.9$).
+  \item \texttt{light} and \texttt{hum} are percentages clamped to 0--100.
+    \texttt{temp} is in degrees Celsius, clamped to $\pm 999.9$.
+  \item \texttt{state} is one of \texttt{IDLE\_\_\_\_}, \texttt{FLYING\_\_},
+    or \texttt{PROBLEM\_}, always 8 characters.
+  \item \texttt{flags} is a 16-bit value printed as 4 hex digits, with only
+    the defined bits kept.
+\end{itemize}
+
+\subsubsection{Checksum and flags.}
+The checksum is the XOR of all bytes from the character after \texttt{\$}
+up to, but not including, \texttt{*}, printed as two uppercase hex digits.
+The flags are defined in \texttt{report.h}:
+\begin{itemize}
+  \item bit 0 (\texttt{IMU\_INVALID}): no valid IMU snapshot;
+  \item bit 1 (\texttt{GPS\_INVALID}): no GPS or no fix;
+  \item bit 2 (\texttt{LDR\_INVALID}): no valid LDR or value out of range;
+  \item bit 3 (\texttt{ENV\_INVALID}): no valid temperature/humidity;
+  \item bit 4 (\texttt{IMPACT}): set while the crash flag is active;
+  \item bit 5 (\texttt{CALIBRATION}): LDR or IMU not calibrated;
+  \item bit 6 (\texttt{INERTIAL\_ONLY}) and bit 7 (\texttt{YAW\_UNRELIABLE}):
+    always set, because position comes from inertial integration only.
+\end{itemize}
+There is no separate validity field per measurement. A receiver must read
+the flags to know whether a value is valid.
+
+\subsubsection{Error handling and limitations.}
+\begin{itemize}
+  \item All writes go through a bounded \texttt{append()} helper, so the
+    frame cannot overflow the fixed buffer. If the formatted length reaches the
+    buffer size, the frame is dropped and a warning is logged.
+  \item If the console device is not ready, the frame is skipped.
+  \item When the IMU read fails, the last IMU values are kept and only the
+    IMU invalid flag is set. Fields may therefore hold stale values, and
+    receivers must check the flags.
+  \item A valid GGA sentence without fix stores 0 for latitude, longitude and
+    altitude. If the sentence is unreadable or fails to parse, or the read
+    times out, the snapshot keeps the last values and only its valid flag is
+    cleared. In that case the frame can show stale coordinates, and receivers
+    must check the GPS flag (bit 1).
+\end{itemize}
+
+\subsubsection{Captured frames.}
+Three frames captured from the board in SIMU mode illustrate the behaviour
+described above. Frame 1 has no GPS fix:
+\begin{center}
+\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+  columns=fullflexible]
+$SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
+-0035.15,+0033.07,+000.00,+000.00,+000.00,+047.49,+004.37,-096.57,-000.21,
++006.93,+006.71,-0000.0,+0000.0,-0000.0,013.0,+017.0,081.6,IDLE____,00C2*57
+\end{lstlisting}
+\end{center}
+Frame 2 has a GPS fix:
+\begin{center}
+\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+  columns=fullflexible]
+$SIMU1,16235,0003327951,1,04,+40.388300,-003.649168,+00102.6,-0200.40,
+-0035.18,+0033.10,+000.00,+000.00,+000.00,+038.59,+003.24,-099.39,-000.02,
++005.85,+007.75,+0000.0,+0000.0,+0000.0,004.0,+016.2,085.2,IDLE____,00C0*52
+\end{lstlisting}
+\end{center}
+Frame 3 is captured after the I2C line was disconnected:
+\begin{center}
+\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+  columns=fullflexible]
+$SIMU1,16743,0003378751,1,04,+40.388282,-003.649225,+00102.7,-0200.38,
+-0035.20,+0033.11,-000.00,-000.02,+000.02,+038.62,+004.25,-099.10,-000.30,
++005.92,+008.08,-0002.4,+0001.5,-0000.7,004.0,+016.2,085.4,PROBLEM_,00C9*4A
+\end{lstlisting}
+\end{center}
+\begin{itemize}
+  \item Frame 1: \texttt{fix=0} and latitude, longitude and altitude are 0.
+    Flags \texttt{00C2} set bit 1 (GPS\_INVALID), bit 6 and bit 7.
+  \item Frame 2: \texttt{fix=1} with valid coordinates. Flags \texttt{00C0}
+    set only the fixed bits 6 and 7.
+  \item Frame 3: state \texttt{PROBLEM\_}. Flags \texttt{00C9} set bit 0
+    (IMU\_INVALID) and bit 3 (ENV\_INVALID), while the GPS stays valid. The
+    IMU values are not zero, so they are the last values kept before the
+    failure.
+\end{itemize}
+
 \subsection{Hardware resource usage}
-\guidance{Report Flash and RAM usage from the final Zephyr build, with units, build configuration and measurement source. Discuss relevant resource constraints.}
+Flash and RAM usage were taken from the memory summary printed by the
+linker at the end of the final build. The build used \texttt{west build
+--sysbuild -p auto -b nucleo\_wl55jc} with the board overlay
+\texttt{boards/omar.overlay}, Zephyr 4.4.2 and GCC 14.3.0 from the Zephyr
+SDK 1.0.1.
+\begin{itemize}
+  \item Application image (\texttt{drone\_telemetry}):
+    \begin{itemize}
+      \item Flash 82.52 KiB used out of 95.85 KiB (86.09\,\%).
+      \item RAM 21.31 KiB out of 64 KiB (33.30\,\%).
+    \end{itemize}
+  \item MCUboot bootloader:
+    \begin{itemize}
+      \item Flash 30.11 KiB out of 48 KiB (62.73\,\%).
+      \item RAM 15.44 KiB out of 64 KiB (24.12\,\%).
+    \end{itemize}
+\end{itemize}
+Flash is the tighter resource. Only 13.33 KiB remain in
+the application slot, so any new feature that adds code must be measured
+against this margin. The features enabled in \texttt{prj.conf} that are
+likely to be the largest contributors are the MCUmgr/SMP firmware update
+stack (with ZCBOR, image manager and flash map), the logging subsystem and
+\texttt{CONFIG\_CBPRINTF\_FP\_SUPPORT}, which adds floating-point formatting.
+RAM has 42.69 KiB free out of 64 KiB. The
+main stack is set to \texttt{CONFIG\_MAIN\_STACK\_SIZE=2048}.
 \subsection{Problems detected and implemented solutions}
-\guidance{Describe significant technical problems, their causes, debugging methods, implemented solutions and remaining limitations.}
+\guidance{Describe significant technical problems, their causes,
+debugging methods, implemented solutions and remaining limitations.}
