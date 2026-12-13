@@ -392,10 +392,10 @@ $c_x=\cos x$, $s_x=\sin x$):
   \mathbf{R}=
   \begin{pmatrix}
     c_\psi c_\theta & c_\psi s_\theta s_\phi-s_\psi c_\phi & c_\psi
-    s_\theta c_\phi+s_\psi s_\phi\\
+    s_\theta c_\phi+s_\psi s_\phi                                            \\
     s_\psi c_\theta & s_\psi s_\theta s_\phi+c_\psi c_\phi & s_\psi
-    s_\theta c_\phi-c_\psi s_\phi\\
-    -s_\theta & c_\theta s_\phi & c_\theta c_\phi
+    s_\theta c_\phi-c_\psi s_\phi                                            \\
+    -s_\theta       & c_\theta s_\phi                      & c_\theta c_\phi
   \end{pmatrix}
 \]
 \[
@@ -508,7 +508,7 @@ the flags to know whether a value is valid.
 Three frames captured from the board in SIMU mode illustrate the behaviour
 described above. Frame 1 has no GPS fix:
 \begin{center}
-\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
 -0035.15,+0033.07,+000.00,+000.00,+000.00,+047.49,+004.37,-096.57,-000.21,
@@ -517,7 +517,7 @@ $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
 \end{center}
 Frame 2 has a GPS fix:
 \begin{center}
-\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,16235,0003327951,1,04,+40.388300,-003.649168,+00102.6,-0200.40,
 -0035.18,+0033.10,+000.00,+000.00,+000.00,+038.59,+003.24,-099.39,-000.02,
@@ -526,7 +526,7 @@ $SIMU1,16235,0003327951,1,04,+40.388300,-003.649168,+00102.6,-0200.40,
 \end{center}
 Frame 3 is captured after the I2C line was disconnected:
 \begin{center}
-\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,16743,0003378751,1,04,+40.388282,-003.649225,+00102.7,-0200.38,
 -0035.20,+0033.11,-000.00,-000.02,+000.02,+038.62,+004.25,-099.10,-000.30,
@@ -565,5 +565,30 @@ so new code must be measured against this margin. The secure-update
 mechanism already takes part of this budget (Section~\nameref{sec:advanced}).
 RAM has 42.69 KiB free out of 64 KiB.
 \subsection{Problems detected and implemented solutions}
-\guidance{Describe significant technical problems, their causes,
-debugging methods, implemented solutions and remaining limitations.}
+\subsubsection{Local time in Spain.}
+The course requires the GPS time in \texttt{TEST} and \texttt{NORMAL}
+modes to match the local time in Spain, with summer and winter time.
+The GPS reports UTC only, so the firmware adds an offset derived from
+the date (parsed from RMC sentences):
+\begin{itemize}
+  \item UTC+1 h in winter (CET).
+  \item UTC+2 h in summer (CEST), from the last Sunday of March to the
+    last Sunday of October, switching at 01:00 UTC.
+\end{itemize}
+The day of the week uses Tomohiko Sakamoto's algorithm, and the last
+Sunday is $d_{\mathrm{last}} = 31 - w_{31}$, where $w_{31}$ is the weekday
+of the 31st.
+
+\paragraph{Drawback}
+Doing this conversion on the drone would require one firmware build per
+time zone.
+It is better to keep UTC on the drone and let the ground station convert
+to local time. This gives one firmware image for all regions.
+
+\subsubsection{Button bouncing.}
+During development the 60 ms software debounce was removed, because the
+board already had a hardware debouncing circuit. Later, one of the boards
+was found to bounce, so the 60 ms softwaredelay was restored in the work item.
+
+\subsubsection{TODO: Velocity/IMU.}
+\subsubsection{TODO: Main thread stack size increase.}
