@@ -41,9 +41,9 @@ The overlays define the aliases used by the
 drivers~\cite{zephyr_dts_howtos,zephyr_board_nucleo_wl55jc}:
 \texttt{sw0} for the button, \texttt{red}, \texttt{green} and
 \texttt{blue} for the RGB LED~\cite{zephyr_gpio}, and the LDR as an
-ADC input~\cite{zephyr_adc}. There are two overlays, one for each
-board, due to the different LED polarities and LDR calibration
-thresholds. The overlays are: \texttt{carlos.overlay} and \texttt{omar.overlay}.
+ADC input~\cite{zephyr_adc}. Each board has its own overlay
+(\texttt{carlos.overlay} or \texttt{omar.overlay}) that sets its LDR
+calibration points (Table~\ref{tab:hw-ldr-cal}) and LED polarity.
 
 \subsubsection{Threads and data flow.}
 Table~\ref{tab:sw-threads} lists the threads with their priorities
@@ -165,12 +165,9 @@ the FSM only needs the latest state.
 \subsubsection{Priorities and periods.}
 Zephyr schedules the threads preemptively by
 priority~\cite{zephyr_threads,zephyr_scheduling}. The IMU thread has
-the highest application priority (5) so that its 50 Hz sampling is
-never delayed, and the main thread (6) runs right after it. The
-ambient and GPS threads (7) are the lowest priority, since the LDR is
-read every 2 s and the GPS sends one sentence per second. The
-main-loop period depends on the mode: 2 s in TEST, 5 s in NORMAL and
-100 ms in SIMU (\texttt{control.h}).
+the highest application priority so that its 50 Hz sampling is never
+delayed. The ambient and GPS threads have the lowest, because their
+sources are slow (every 2 s and 1 Hz).
 
 \subsubsection{Timers and button.}
 The two sensor timers~\cite{zephyr_kernel_h} have no expiry function.
@@ -196,11 +193,7 @@ CPU sleeps in WFI between events and never enters Stop mode, which
 would gate the UART and I2C clocks.
 
 \subsubsection{Design decisions.}
-Sensors run in separate threads at their own rates, so the 50 Hz IMU
-is not delayed by the LDR or GPS. Mutex-guarded snapshots let the FSM
-read the latest values without waiting for a bus transaction, and
-events replace queues because the FSM needs the latest state, not a
-backlog. Work items~\cite{zephyr_workqueue} handle the button and the
+Work items~\cite{zephyr_workqueue} handle the button and the
 LED blink, which need delays but must not block a thread.
 
 \subsection{Operating modes and tracker states}
@@ -214,8 +207,8 @@ but disabled. Each mode sets the main-loop period and the RGB LED:
   \item \texttt{NORMAL}: LED shows the tracker state, a report
     every 5 s, and
     a statistics report every 30 s.
-  \item \texttt{SIMU}: white LED (all three channels) and one binary
-    frame every 100 ms.
+  \item \texttt{SIMU}: white LED (all three channels) and one ASCII
+    line every 100 ms.
 \end{itemize}
 Entering \texttt{NORMAL} clears the statistics. At boot the blue LED
 blinks while
@@ -227,10 +220,9 @@ the IMU estimates its bias during 2 s at rest.
       st/.style={draw, rounded corners, align=center, minimum width=2.6cm,
       minimum height=1cm, font=\small},
     ]
-    \node[st, fill=blue!15] (test) at (0,0) {\texttt{TEST}\\2 s report};
-    \node[st, fill=green!15] (normal) at (4.6,0) {\texttt{NORMAL}\\5 s
-    report\\30 s stats};
-    \node[st, fill=white] (simu) at (9.2,0) {\texttt{SIMU}\\100 ms frames};
+    \node[st, fill=blue!15] (test) at (0,0) {\texttt{TEST}};
+    \node[st, fill=green!15] (normal) at (4.6,0) {\texttt{NORMAL}};
+    \node[st, fill=white] (simu) at (9.2,0) {\texttt{SIMU}};
     \draw[-{Stealth[length=2mm]}] (test) -- node[above,
     font=\scriptsize] {button} (normal);
     \draw[-{Stealth[length=2mm]}] (normal) -- node[above,
@@ -238,9 +230,7 @@ the IMU estimates its bias during 2 s at rest.
     \draw[-{Stealth[length=2mm]}] (simu.north) -- ++(0,0.5) -| (test.north);
     \node[font=\scriptsize, above] at (4.6,1) {button};
   \end{tikzpicture}
-  \caption{Operating modes. The button cycles \texttt{TEST},
-    \texttt{NORMAL}, \texttt{SIMU} and
-  back to \texttt{TEST}.}
+  \caption{Operating modes and the transitions made by the button.}
   \label{fig:sw-modes}
 \end{figure}
 
@@ -413,13 +403,7 @@ $c_x=\cos x$, $s_x=\sin x$):
   \mathbf{p}_{k+1}=\mathbf{p}_k+\mathbf{v}_{k+1}\,\Delta t
 \]
 The velocity is updated before the position, so the position uses the new
-velocity. While still, $\mathbf{v}$ is zero, so $\mathbf{p}$ stops changing.
-\begin{itemize}
-  \item the body-frame acceleration is rotated to the world frame with the
-    current yaw, pitch and roll (Z-Y-X order);
-  \item the gravity reference is subtracted from the vertical component;
-  \item velocity and then position are integrated with forward Euler steps.
-\end{itemize}
+velocity.
 
 \subsubsection{Assumptions, drift and limitations.}
 \begin{itemize}
@@ -554,9 +538,7 @@ $SIMU1,16743,0003378751,1,04,+40.388282,-003.649225,+00102.7,-0200.38,
   \item Frame 2: \texttt{fix=1} with valid coordinates. Flags \texttt{00C0}
     set only the fixed bits 6 and 7.
   \item Frame 3: state \texttt{PROBLEM\_}. Flags \texttt{00C9} set bit 0
-    (IMU\_INVALID) and bit 3 (ENV\_INVALID), while the GPS stays valid. The
-    IMU values are not zero, so they are the last values kept before the
-    failure.
+    (IMU\_INVALID) and bit 3 (ENV\_INVALID), while the GPS stays valid.
 \end{itemize}
 
 \subsection{Hardware resource usage}
@@ -577,14 +559,10 @@ SDK 1.0.1.
       \item RAM 15.44 KiB out of 64 KiB (24.12\,\%).
     \end{itemize}
 \end{itemize}
-Flash is the tighter resource. Only 13.33 KiB remain in
-the application slot, so any new feature that adds code must be measured
-against this margin. The features enabled in \texttt{prj.conf} that are
-likely to be the largest contributors are the MCUmgr/SMP firmware update
-stack (with ZCBOR, image manager and flash map), the logging subsystem and
-\texttt{CONFIG\_CBPRINTF\_FP\_SUPPORT}, which adds floating-point formatting.
-RAM has 42.69 KiB free out of 64 KiB. The
-main stack is set to \texttt{CONFIG\_MAIN\_STACK\_SIZE=2048}.
+Flash is the tighter constraint: 13.33 KiB remain in the application slot,
+so new code must be measured against this margin. The secure-update
+mechanism already takes part of this budget (Section~\nameref{sec:advanced}).
+RAM has 42.69 KiB free out of 64 KiB.
 \subsection{Problems detected and implemented solutions}
 \guidance{Describe significant technical problems, their causes,
 debugging methods, implemented solutions and remaining limitations.}
