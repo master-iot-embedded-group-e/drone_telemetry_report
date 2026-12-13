@@ -4,7 +4,7 @@
 Each author declares below the AI tools used and the tasks they
 assisted. Both authors remain responsible for the complete submission.
 
-\textbf{Carlos Egea Pelayo}
+\subsection{Carlos Egea Pelayo}
 
 I used Opus 5.5 inside Claude Code by Anthropic.
 
@@ -20,10 +20,27 @@ asked it to review.
 \textbf{Report.} Claude Code drafted parts of this report, which I
 reviewed and corrected, and mostly helped with LaTeX syntax.
 
-\textbf{Omar Piñeiro Parada}
+\subsection{Omar Piñeiro Parada}
 
-TODO
+I used GitHub Copilot, which gives access to several models, including
+Claude Opus 5.5.
 
-\textbf{Contributions}
+\textbf{Code companion.} I used GitHub Copilot as a code companion
+throughout the firmware work. Some examples include:
+\begin{itemize}
+  \item For the GPS driver architecture, I implemented several options for
+    the receive path: queues, ring buffers, sentence parsing, and
+    different amounts of data read per block from the UART FIFO. I asked
+    the assistant which version was best and what the advantages and
+    disadvantages of each were, and used that comparison to choose the
+    design.
+  \item For the SIMU frame parsing, I used the assistant to review the frame
+    handling and check that no case was left unconsidered, such as missing
+    fix, sensor failures and out-of-range values.
+  \item For power management, I used the assistant to debug an error that
+    appeared when enabling \texttt{CONFIG\_PM=y}.
+\end{itemize}
 
-TODO
+\textbf{Report.} I used the assistant to help with the LaTeX syntax of the
+report, especially the tables and diagrams (TikZ figures), which
+were specially challenging even with the use of AI.
