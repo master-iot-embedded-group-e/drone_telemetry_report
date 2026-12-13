@@ -1,6 +1,6 @@
 \section{Hardware block diagram of the implemented solution}
 
-The prototype is built on a NUCLEO-WL55JC board, with an STM32WL55JC microcontroller (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their buses, Figure~\ref{fig:hw-elec} shows the electrical connections with the STM32 pins, and Table~\ref{tab:hw-pins} lists every pin used.
+The prototype is built on a NUCLEO-WL55JC board~\cite{st_um2592,zephyr_board_nucleo_wl55jc}, with an STM32WL55JC microcontroller~\cite{st_ds13293} (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their buses, Figure~\ref{fig:hw-elec} shows the electrical connections with the STM32 pins, and Table~\ref{tab:hw-pins} lists every pin used.
 
 \begin{figure}[H]
 \centering
@@ -56,7 +56,7 @@ ST-LINK VCP & LPUART1, 115200 8N1 & PA2 TX, PA3 RX & Console and MCUmgr \\
 \end{table}
 
 \subsection{Light-dependent resistor (LDR)}
-The LDR breakout is a voltage divider read by ADC1 channel 5 (A0, PB1), with 12-bit resolution (0 to 4095), gain 1 and the internal reference. Its \texttt{+} pin is driven from D2 (PB12), which powers the divider only during a read, with a 1\,ms settling delay. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the firmware reports that as an invalid reading. Without it, A0 floats and the ADC returns an arbitrary value.
+The LDR breakout is a voltage divider read by ADC1 channel 5 (A0, PB1)~\cite{st_rm0453,zephyr_adc}, with 12-bit resolution (0 to 4095), gain 1 and the internal reference. Its \texttt{+} pin is driven from D2 (PB12), which powers the divider only during a read, with a 1\,ms settling delay. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the firmware reports that as an invalid reading. Without it, A0 floats and the ADC returns an arbitrary value.
 
 The firmware converts the raw ADC value to a percentage with
 \[
@@ -78,7 +78,7 @@ Board overlay & Dark raw & Bright raw \\\midrule
 \end{table}
 
 \subsection{Si7021 temperature and humidity sensor}
-The Si7021 is at I2C address \texttt{0x40} on I2C2 (SDA on PA11, SCL on PA12, 400 kHz), and is powered from 3V3. The driver uses the no-hold measurement commands, waits 25\,ms for each conversion, and converts the 16-bit raw values as shown in Table~\ref{tab:hw-si7021-cmd}. At initialisation it reads the electronic serial number to check the device.
+The Si7021 is at I2C address \texttt{0x40} on I2C2 (SDA on PA11, SCL on PA12, 400 kHz), and is powered from 3V3. The driver uses the no-hold measurement commands, waits 25\,ms for each conversion, and converts the 16-bit raw values as shown in Table~\ref{tab:hw-si7021-cmd}~\cite{module_si7021}. At initialisation it reads the electronic serial number to check the device.
 
 \begin{table}[H]
 \centering
@@ -95,7 +95,7 @@ Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC 0xC9} & Device c
 \end{table}
 
 \subsection{PA6H GPS receiver}
-The PA6H is connected to USART1 at 9600 baud, 8N1, without flow control. At start-up the firmware waits 1\,s, configures the receiver with the commands in Table~\ref{tab:hw-pmtk}, and then reads NMEA sentences with a 1200\,ms timeout. It parses GGA and RMC sentences. The RMC sentences are parsed in order to obtain the date to adjust the time.
+The PA6H is connected to USART1 at 9600 baud, 8N1, without flow control. At start-up the firmware waits 1\,s, configures the receiver with the commands in Table~\ref{tab:hw-pmtk}~\cite{module_pa6h}, and then reads NMEA sentences with a 1200\,ms timeout. It parses GGA and RMC sentences. The RMC sentences are parsed in order to obtain the date to adjust the time.
 
 \begin{table}[H]
 \centering
@@ -128,7 +128,7 @@ Blue & D8 \\
 \end{table}
 
 \subsection{MPU6050 inertial measurement unit}
-The MPU6050 is at I2C address \texttt{0x68} on the same bus as the Si7021. The driver reads WHO\_AM\_I (register \texttt{0x75}, expected \texttt{0x68}), resets the device, waits 100\,ms, and wakes it using the X-gyro clock. It then writes the configuration in Table~\ref{tab:hw-mpu} and reads 14 bytes of data from \texttt{ACCEL\_XOUT\_H} (\texttt{0x3B}).
+The MPU6050 is at I2C address \texttt{0x68} on the same bus as the Si7021. The driver reads WHO\_AM\_I (register \texttt{0x75}, expected \texttt{0x68}), resets the device, waits 100\,ms, and wakes it using the X-gyro clock. It then writes the configuration in Table~\ref{tab:hw-mpu} and reads 14 bytes of data from \texttt{ACCEL\_XOUT\_H} (\texttt{0x3B})~\cite{module_mpu6050}.
 
 \begin{table}[H]
 \centering
@@ -153,9 +153,11 @@ The user button B1 is on PA0 and is read as a GPIO input with an interrupt. It i
 The console runs on LPUART1 (PA2 TX, PA3 RX) at 115200 baud, 8N1, and is routed to the ST-LINK virtual COM port. The board is programmed and debugged over SWD through the ST-LINK.
 
 \subsection{Prototype photo}
+Figure~\ref{fig:hw-photo} shows the assembled prototype.
+
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.85\linewidth]{images/board.png}
+\includegraphics[width=0.85\linewidth]{images/board.jpg}
 \captionsetup{width=0.85\linewidth}
 \caption{Photograph of the assembled prototype (under the IMU and Si7021 sensor there are connections for VCC, GND and I2C lines).}
 \label{fig:hw-photo}
