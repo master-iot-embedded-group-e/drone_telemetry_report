@@ -1,11 +1,5 @@
 \section{Advanced specifications implemented}
 \label{sec:advanced}
-\guidance{If applicable, identify the assigned advanced mode and list
-  its specific requirements. Explain hardware/software integration,
-  algorithms, design decisions, tests and measured results for each
-  requirement. Include relevant diagrams and screenshots. If N/A, state
-that no advanced mode was implemented.}
-
 The advanced extension assigned to the group, following our own
 proposal, is secure firmware update: MCUboot as a bootloader that
 only boots images signed with our key, and in-field update of the
@@ -164,28 +158,16 @@ whoever builds a local test image.
 
 \subsection{Procedure}
 
-The first installation is done over SWD:
-
-\begin{enumerate}
-  \item Mass-erase the flash with OpenOCD (\code{stm32l4x mass_erase
-    0})~\cite{openocd_flash}.
-  \item Flash MCUboot and the signed application with \code{west flash}.
-\end{enumerate}
-
-Every later version is installed over the serial port, and the reset
-is also requested over SMP, or pressing the reset button.
-
-\begin{enumerate}[resume]
-  \item Upload the image to slot 1: \code{smpmgr image upload
-    zephyr.signed.bin}.
-  \item Read the hash of slot 1: \code{smpmgr image state-read}.
-  \item Mark it for test: \code{smpmgr image state-write <HASH>}.
-  \item Reset. MCUboot validates the image and swaps the slots, and
-    the new image confirms itself.
-  \item Check that the new image is active and confirmed:
-    \code{smpmgr image state-read}. An image that is not confirmed is
-    reverted on the next reset~\cite{mcuboot_design}.
-\end{enumerate}
+The first installation is done over SWD: the flash is mass-erased with
+OpenOCD (\code{stm32l4x mass_erase 0})~\cite{openocd_flash}, and MCUboot
+and the signed application are flashed with \code{west flash}. Every later
+version is installed over the serial port: \code{smpmgr image upload
+zephyr.signed.bin} writes it to slot 1, \code{smpmgr image state-read}
+gives its hash, \code{smpmgr image state-write <HASH>} marks it for test,
+and a reset, requested over SMP or with the reset button, makes MCUboot
+validate the image and swap the slots. The new image confirms itself,
+which \code{image state-read} shows; an image that is not confirmed is
+reverted on the next reset~\cite{mcuboot_design}.
 
 \subsection{Tests and results}
 \label{sec:adv-tests}
@@ -213,29 +195,6 @@ version 1.0.0. Each faulty image carries one deliberate defect
   \end{tabularx}
 \end{table}
 
-Table~\ref{tab:adv-states} shows the slot states reported by
-\code{smpmgr image state-read} at the key points. After 1.0.1 has
-confirmed itself, slot 1 is no longer reported.
-
-\begin{table}[H]
-  \centering
-  \caption{Slot states reported by \texttt{smpmgr image state-read}
-  (--- means slot 1 is not reported).}
-  \label{tab:adv-states}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.8cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
-    \toprule Moment & Slot 0 & Slot 1 \\\midrule
-    1.0.1 uploaded and marked for test & 1.0.0, active, confirmed &
-    1.0.1, pending \\
-    1.0.1 after the reset & 1.0.1, active, confirmed & --- \\
-    0.13.0 or 0.14.0 after the reset & 1.0.1, active, confirmed & --- \\
-    0.15.0 after the reset & 0.15.0, active, not confirmed & 1.0.1, confirmed \\
-    0.15.0 after a second reset & 1.0.1, active, confirmed & 0.15.0,
-    not confirmed \\
-    0.16.0 after the reset & 1.0.1, active, confirmed & 0.16.0, not confirmed \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
 \subsection{Limitations and deviations from the proposal}
 
 \begin{itemize}
@@ -250,9 +209,8 @@ confirmed itself, slot 1 is no longer reported.
     with our key is accepted.
   \item The mechanism costs memory (Figure~\ref{fig:adv-flash}): the
     flash available to the application drops from 246 to 98~KB, and
-    version 1.0.1 already fills 82.82\,\% of it, leaving about 16~KB.
-    Even so, that margin is enough for new features: according to the
-    Zephyr ROM report~\cite{zephyr_optimization_tools}, any one of
-    our drivers would fit in it, the largest being the IMU at about
+    13.33~KiB remain free (Section~\ref{sec:sw-resources}). According to
+    the Zephyr ROM report~\cite{zephyr_optimization_tools}, any one of
+    our drivers would still fit, the largest being the IMU at about
     11~KB including its maths library and the I2C driver.
 \end{itemize}

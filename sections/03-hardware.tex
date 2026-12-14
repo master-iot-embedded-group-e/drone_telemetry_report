@@ -160,22 +160,8 @@ date to adjust the time.
 \end{table}
 
 \subsection{RGB status LED}
-The RGB LED is driven by three GPIO outputs, one per colour
-(Table~\ref{tab:hw-rgb}).
-
-\begin{table}[H]
-  \centering
-  \caption{RGB LED connections.}
-  \label{tab:hw-rgb}
-  \begin{tabular}{@{}ll@{}}
-    \toprule
-    LED & Board pinout \\\midrule
-    Red & D4 \\
-    Green & D7 \\
-    Blue & D8 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
+The RGB LED is driven by three GPIO outputs, one per colour, switched
+on or off (Table~\ref{tab:hw-pins}).
 
 \subsection{MPU6050 inertial measurement unit}
 The MPU6050 is at I2C address \texttt{0x68} on the same bus as the
