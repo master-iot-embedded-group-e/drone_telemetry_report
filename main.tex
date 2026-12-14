@@ -54,6 +54,7 @@
 
 \urlstyle{same}
 \DeclareUrlCommand\code{\urlstyle{tt}}
+\newcommand{\redact}[1]{\textcolor{black}{\rule[-0.3ex]{#1\fontcharwd\font`0}{2ex}}}
 \setlength{\emergencystretch}{3em}
 
 % -------------------------------------------------------------------------
@@ -111,7 +112,7 @@ Microcontroller STM32WL55JC and Zephyr OS}
 \newcommand{\docVersion}{v.1.0}
 
 \newif\ifinstructions
-\instructionstrue % Change to \instructionsfalse before submission.
+\instructionsfalse
 \newcommand{\guidance}[1]{
   \begin{quote}\small\itshape\color{gray}#1
 \end{quote}}
@@ -166,6 +167,7 @@ Microcontroller STM32WL55JC and Zephyr OS}
 \ifinstructions
 \input{sections/00-instructions}
 \fi
+\setcounter{tocdepth}{2}
 \tableofcontents
 \clearpage
 \listoffigures

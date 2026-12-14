@@ -1,24 +1,81 @@
 \section{Results and experimental validation}
+\label{sec:results}
+
 \subsection{Test methodology}
-\guidance{Describe hardware and software versions, test conditions,
-  tools and pass/fail criteria. Provide a concise test matrix linking
-requirements, expected behaviour, measured results and evidence.}
+\label{sec:res-method}
+
+The tests below were carried out manually during development; this section collects the evidence for the delivered firmware 1.0.1 (commit \code{b67bf70} on \code{develop}), whose image was confirmed as active in slot~0 with smpmgr. The board was the NUCLEO-WL55JC with the sensors and wiring of Table~\ref{tab:hw-pins}. The console was captured at 115200\,baud on the PC, with a host timestamp on every line, so periods and reaction times are measured on the PC clock. SIMU frames were checked for length, checksum, field widths, sequence numbers and period. Tests T1 to T7 were run on 13~Dec~2026 outdoors, on a terrace surrounded by buildings (partial sky view); T8 to T10 indoors. From a cold start the GPS reached its first fix in 1\,min 44\,s, with 4 to 7 satellites in use. The board was kept still during the 2\,s gyroscope calibration at boot. Table~\ref{tab:res-tests} summarises the tests.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hardware tests.}
+\label{tab:res-tests}
+\begin{tabularx}{\linewidth}{@{}p{0.7cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X@{}}
+\toprule ID & Requirements & Procedure & Result \\\midrule
+T1 & SR1--SR3, SR6, TM2--TM5 & TEST mode at rest, serial capture & Pass: 212 reports, period 2.004\,s (2.000 to 2.007\,s); Listing~\ref{lst:res-test} \\
+T2 & SR5 & LDR covered and under direct light & Pass: 92 to 99\,\% in direct sun, 9 to 10\,\% covered with paper \\
+T3 & NM3, NM4 & NORMAL mode for at least 60 s & Pass: period 5.012\,s (5.011 to 5.015\,s), statistics every 30.07\,s \\
+T4 & SR7, NM5, NM6 & Rest, movement, tilt over 60\textdegree{} and a short drop & Pass: IDLE green, FLYING yellow, PROBLEM red at 63.7\textdegree{} pitch and after the drop (peak 50.9\,m/s$^2$), IDLE again at rest \\
+T5 & SR4 & Board at rest for 11\,min, attitude drift & Partial: first 8\,min, roll and pitch within $\pm$0.35\textdegree{}, yaw drift below 3\textdegree{}; then three isolated yaw steps of about 18\textdegree{} from single corrupted gyroscope samples (Section~\ref{sec:res-robust}) \\
+T6 & SR9, SM1--SM4, SM6, GR5 & SIMU mode, serial capture of 290\,s & Pass: 2904 valid frames, no other text, no sequence gaps; period 100.01\,ms (100 to 123\,ms) \\
+T7 & SM2, SM7 & Simulator receiving board frames; LED colour in SIMU & Pass: valid frames, no parser errors after connection; LED white; Figure~\ref{fig:res-simulator} \\
+T8 & GR3, SM5, NM5 & GPS without fix and GPS disconnected & Pass: 12\,s without fix stayed IDLE; disconnected: flag 0x0002 set, PROBLEM 5.0\,s later, IDLE on reconnection; no frame lost \\
+T9 & GR3, SM5 & Supply of the Si7021 and the MPU6050 removed, LDR signal removed; then reconnected & Partial: removing either I2C supply made both I2C sensors fail, both flagged invalid, PROBLEM after 2 to 7\,s, both recovered on reconnection without reset; open LDR input reads 75 to 83\,\% and is not detected \\
+T10 & GR1 & Continuous run of 1\,h in SIMU mode, unattended & Pass: 61\,min, 36\,658 valid frames, no sequence gaps, period 100\,ms in every frame; IDLE throughout, also while the GPS had no fix (44\,\% of the frames) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \subsection{Sensor validation and TEST MODE}
-\guidance{Include terminal screenshots of real sensor readings,
-physical units, calibration results and TEST output at the required cadence.}
+\label{sec:res-test}
+
+In TEST mode at rest (T1), the board printed 212 reports with a mean period of 2.004\,s (2.000 to 2.007\,s, standard deviation 1.3\,ms). Listing~\ref{lst:res-test} shows one of them: GPS with fix, accelerations close to $(0, 0, 9.8)$\,m/s$^2$, gyroscope rates below 0.1\,\textdegree/s, light, temperature and humidity, and the tracker state. The periods measured in all modes are about 0.2\,\% longer than nominal; the offset is constant, which points to the difference between the board and PC clocks rather than to the firmware (not measured).
+
+The LDR (T2) uses the calibration of \code{carlos.overlay} (Table~\ref{tab:hw-ldr-cal}). It read 92 to 99\,\% in direct sun and 9 to 10\,\% with a sheet of paper on the sensor. Covering the whole corner of the board with an opaque mug only lowered the reading to 67 to 73\,\%, because the RGB LED next to the LDR lights it from inside the cover (Section~\ref{sec:res-robust}).
+
+\begin{lstlisting}[style=terminal, escapeinside={(*@}{@*)}, caption={TEST mode report at rest (T1). Position digits after the second decimal blacked out for privacy.}, label=lst:res-test]
+MODE: TEST
+GPS: fix=2 sats=05 lat=+40.49(*@\redact{4}@*) lon=-003.68(*@\redact{4}@*) alt=+00303.3 m time=13:47:53
+IMU: ax=+000.77 m/s2 ay=-000.42 m/s2 az=+009.53 m/s2
+IMU: gx=-0000.0 deg/s gy=+0000.1 deg/s gz=-0000.0 deg/s
+ATT: roll=+000.03 deg pitch=+000.03 deg yaw=+002.06 deg
+LIGHT: 099.0 %
+ENV: temp=+025.5 C hum=043.4 %
+STATUS: IDLE
+\end{lstlisting}
+
 \subsection{NORMAL MODE and tracker states}
-\guidance{Provide terminal captures and quantitative evidence of the
-  5-second telemetry period, 30-second statistics, state transitions
-and RGB indications.}
+\label{sec:res-normal}
+
+In NORMAL mode (T3) the board printed one report every 5.012\,s (5.011 to 5.015\,s) and the statistics every 30.07\,s. In the first 30\,s window the maximum gyroscope rate was 22.94\,\textdegree/s and the maximum acceleration 10.21\,m/s$^2$, caused by pressing B1 to enter the mode; in the second window, at rest, they were 0.15\,\textdegree/s and 9.45\,m/s$^2$.
+
+T4 went through every state and LED colour in 25\,s: IDLE (green) at rest, FLYING (yellow) when the board was moved, PROBLEM (red) when it was tilted to a pitch of 63.7\textdegree{}, and PROBLEM again after a short drop, with a peak acceleration of 50.9\,m/s$^2$ and a peak rate of 1337\,\textdegree/s in the statistics. The impact condition held PROBLEM until the board had been at rest for 3\,s, and the state then returned to IDLE.
+
+At rest for 11\,min (T5), roll and pitch stayed within $\pm$0.35\textdegree{} and the yaw drifted less than 3\textdegree{} in the first 8\,min. After that the yaw jumped three times by about 18\textdegree{} in one report, without the board being touched; Section~\ref{sec:res-robust} explains the cause.
+
 \subsection{SIMU MODE and simulator compatibility}
-\guidance{Include a screenshot of the flight simulator receiving
-  actual board frames without group-specific modifications, and a
-  serial capture showing consecutive valid frames. Report the
-  measurement method, duration and timing variation where available.
-  Verify frame format, checksum, flags and uninterrupted output at
-nominal cadence.}
+\label{sec:res-simu}
+
+In SIMU mode (T6) the board sent 2904 frames in 290\,s. All of them had 221 characters including \code{\r\n}, the field widths of the specification and a correct checksum; there was no other text on the console and no gap in the sequence numbers. The period measured with the board timestamp (TMS field) was 100.01\,ms on average (100 to 123\,ms, standard deviation 0.43\,ms). Three frames had flag 0x0001 set, each for a single failed IMU read, so a failed read is reported rather than hidden.
+
+Figure~\ref{fig:res-simulator} shows the course simulator connected to the board (T7): it receives and accepts the frames, plots attitude, acceleration, light and environment, and shows no parser error after the connection. The RGB LED was white throughout SIMU mode.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/simulator.png}
+\caption{Course simulator v0.3 receiving SIMU frames from firmware 1.0.1 (T7). Position digits after the second decimal blacked out for privacy; the log panel is cropped, and its only parser error is the partial first line read at connection.}
+\label{fig:res-simulator}
+\end{figure}
+
 \subsection{Robustness and limitations}
-\guidance{Document tests for missing GPS fix, sensor failures,
-  invalid measurements, saturation or communication errors, and
-  continuous operation. Show how the system recovers or continues
-transmitting valid frames. Discuss failures and limitations.}
+\label{sec:res-robust}
+
+The output never stopped in T8 to T10. A missing GPS fix kept the state IDLE, both outdoors (12\,s) and in T10 (44\,\% of the frames), while a disconnected GPS set flag 0x0002 and PROBLEM 5.0\,s later. Removing the supply of either I2C sensor made both fail, since they share the bus: the frames flagged them invalid and repeated the last values, and both recovered on reconnection without a reset or loss of attitude. The tests also show these limitations:
+\begin{itemize}[nosep]
+  \item The gyroscope bias is measured only at boot; if the board moves during those 2\,s (up to 37\,\textdegree/s of bias observed), the attitude drifts until a reset at rest.
+  \item Isolated corrupted gyroscope samples (900 to 1800\,\textdegree/s at rest, 897.2\,\textdegree/s on Z each time) are accepted and leave yaw steps of about 18\textdegree{}; a rate limit would reject them.
+  \item With the I2C bus blocked, PROBLEM took 2 to 7\,s instead of 0.2\,s, probably because I2C timeouts slow the IMU thread (not verified).
+  \item An open LDR input read 75 to 83\,\%, inside the calibrated range, so it was not flagged; a pull-down resistor would fix it.
+  \item The RGB LED lights the LDR when both are covered, and the GPS altitude is unreliable with few satellites.
+\end{itemize}

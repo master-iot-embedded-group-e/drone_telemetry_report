@@ -1,6 +1,7 @@
 \section{Software organization}
 \label{sec:software}
 \subsection{Description of the implementation}
+\label{sec:sw-impl}
 The firmware runs on the NUCLEO-WL55JC under Zephyr v4.4.2 and is
 organized as a single event-driven control loop fed by three sensor
 threads. The sensors publish their latest values in mutex-protected
@@ -47,38 +48,8 @@ ADC input~\cite{zephyr_adc}. Each board has its own overlay
 calibration points (Table~\ref{tab:hw-ldr-cal}) and LED polarity.
 
 \subsubsection{Threads and data flow.}
-Table~\ref{tab:sw-threads} lists the threads with their priorities
-and what drives them.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Threads and their pacing. Priorities are Zephyr preemptive
-  priorities (lower value means higher priority).}
-  \label{tab:sw-threads}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    Thread                                   & Priority              & Paced by
-    & Shared output                    \\
-    \midrule
-    \texttt{imu\_thread}                     & 5                     &
-    \texttt{imu\_timer}, 20 ms               & IMU snapshot,
-    posts \texttt{EV\_IMU}
-    \\
-    \texttt{main\_thread}                    & 6                     & Waits on
-    \texttt{e\_inputs}; \texttt{tick\_timer} & Calls \texttt{fsm()},
-    drives RGB and reports
-    \\
-    \texttt{ambient\_sensors\_thread}        & 7                     &
-    \texttt{ldr\_timer}, 2000 ms             & LDR and
-    Si7021 snapshots
-    \\
-    \texttt{gps\_thread}                     & 7
-    & Blocking UART
-    read, 1200 ms timeout                    & GPS snapshot
-    \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+Figure~\ref{fig:sw-sync} shows the threads with their priorities
+and what paces them.
 
 \begin{figure}[htbp]
   \centering
@@ -104,7 +75,7 @@ and what drives them.
 
       % Ambient loop (2 s)
       \draw[fr] (-0.9,-1.0) rectangle (2.7,-4.3);
-      \node[font=\scriptsize, anchor=north west] at (-0.85,-1.05) {loop};
+      \node[font=\scriptsize, anchor=north west] at (-0.85,-1.05) {loop, 2 s timer};
       \draw[msg] (0,-2.2) -- (0.6,-2.2) -- (0.6,-2.5) -- (0,-2.5);
       \node[lb] at (0.7,-2.35) {ldr\_read()};
       \draw[msg] (0,-2.8) -- (0.6,-2.8) -- (0.6,-3.1) -- (0,-3.1);
@@ -115,7 +86,7 @@ and what drives them.
 
       % IMU loop (20 ms)
       \draw[fr] (2.1,-4.7) rectangle (5.7,-7.9);
-      \node[font=\scriptsize, anchor=north west] at (2.15,-4.75) {loop};
+      \node[font=\scriptsize, anchor=north west] at (2.15,-4.75) {loop, 20 ms timer};
       \draw[msg] (3,-5.8) -- (3.6,-5.8) -- (3.6,-6.1) -- (3,-6.1);
       \node[lb] at (3.7,-5.95) {imu\_read()};
       \draw[msg] (3,-6.4) -- (9,-6.4);
@@ -126,7 +97,7 @@ and what drives them.
 
       % GPS loop (1 Hz, blocking UART read)
       \draw[fr] (5.1,-8.3) rectangle (8.7,-10.9);
-      \node[font=\scriptsize, anchor=north west] at (5.15,-8.35) {loop};
+      \node[font=\scriptsize, anchor=north west] at (5.15,-8.35) {loop, 1.2 s timeout};
       \draw[msg] (6,-8.8) -- (6.5,-8.8) -- (6.5,-9.1) -- (6,-9.1);
       \node[lb] at (6.6,-8.95) {UART read};
       \draw[msg] (6,-9.4) -- (6.5,-9.4) -- (6.5,-9.7) -- (6,-9.7);
@@ -150,7 +121,8 @@ and what drives them.
   \caption{Thread interaction. Each sensor thread writes its own
     mutex-protected snapshot. The main thread wakes on the events
     posted to \texttt{e\_inputs}, copies the snapshots it needs and then
-  runs the FSM.}
+  runs the FSM. Priorities are Zephyr preemptive priorities (a lower
+  value means a higher priority).}
   \label{fig:sw-sync}
 \end{figure}
 
@@ -172,13 +144,16 @@ sources are slow (every 2 s and 1 Hz).
 
 \subsubsection{Timers and button.}
 The two sensor timers~\cite{zephyr_kernel_h} have no expiry function.
-Their threads wait with \texttt{k\_timer\_status\_sync()} and do the
+Their threads wait with \code{k_timer_status_sync()} and do the
 blocking ADC and I2C work in thread context. The button on
 \texttt{sw0}~\cite{zephyr_sample_button} triggers on both edges, but
 the interrupt only reschedules a delayable work
 item~\cite{zephyr_workqueue} with a 60 ms delay, so bounce edges
 collapse into one check. The handler posts \texttt{EV\_BUTTON} only
-on a release-to-press transition.
+on a release-to-press transition. The software debounce was once
+removed, because the boards have a hardware debouncing circuit, and
+restored when one board was found to bounce. The LED blink uses a work
+item too, since it needs delays but must not block a thread.
 
 \subsubsection{Low-power strategy.}
 \texttt{CONFIG\_TICKLESS\_KERNEL=y} removes the periodic tick, so the
@@ -193,11 +168,8 @@ read~\cite{zephyr_pm_device_runtime}. The system policy is enabled
 CPU sleeps in WFI between events and never enters Stop mode, which
 would gate the UART and I2C clocks.
 
-\subsubsection{Design decisions.}
-Work items~\cite{zephyr_workqueue} handle the button and the
-LED blink, which need delays but must not block a thread.
-
 \subsection{Operating modes and tracker states}
+\label{sec:sw-modes}
 \subsubsection{Operating modes.}
 The button cycles through \texttt{TEST}, \texttt{NORMAL} and
 \texttt{SIMU} (Figure~\ref{fig:sw-modes});
@@ -301,6 +273,7 @@ accumulators are then reset.
 \end{figure}
 
 \subsection{Measurement processing and estimation}
+\label{sec:sw-meas}
 \subsubsection{Units and calibration.}
 The MPU6050 driver returns acceleration in m/s$^2$ and angular rate in
 rad/s. \texttt{imu\_read()} converts the rate to deg/s once, and all later
@@ -357,8 +330,6 @@ likewise for $\theta$ and $\psi$.
   \item Yaw is wrapped to $(-180^\circ, 180^\circ]$.
   \item The published roll and pitch are relative to the initial tilt, so
     they start at 0.
-  \item While the device is still, roll and pitch are reset to the
-    accelerometer tilt.
 \end{itemize}
 
 \subsubsection{Stillness detection and corrections.}
@@ -504,91 +475,38 @@ the flags to know whether a value is valid.
     must check the GPS flag (bit 1).
 \end{itemize}
 
-\subsubsection{Captured frames.}
-Three frames captured from the board in SIMU mode illustrate the behaviour
-described above. Frame 1 has no GPS fix:
-\begin{center}
-    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
+\subsubsection{Captured frame.}
+The frame below was captured from the board in SIMU mode without a GPS fix: \texttt{fix=0}, latitude, longitude and altitude are 0, and flags \texttt{00C2} set bit 1 (GPS\_INVALID) and the fixed bits 6 and 7. Section~\ref{sec:res-simu} validates the frames over time.
+\begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
 -0035.15,+0033.07,+000.00,+000.00,+000.00,+047.49,+004.37,-096.57,-000.21,
 +006.93,+006.71,-0000.0,+0000.0,-0000.0,013.0,+017.0,081.6,IDLE____,00C2*57
 \end{lstlisting}
-\end{center}
-Frame 2 has a GPS fix:
-\begin{center}
-    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
-  columns=fullflexible]
-$SIMU1,16235,0003327951,1,04,+40.388300,-003.649168,+00102.6,-0200.40,
--0035.18,+0033.10,+000.00,+000.00,+000.00,+038.59,+003.24,-099.39,-000.02,
-+005.85,+007.75,+0000.0,+0000.0,+0000.0,004.0,+016.2,085.2,IDLE____,00C0*52
-\end{lstlisting}
-\end{center}
-Frame 3 is captured after the I2C line was disconnected:
-\begin{center}
-    \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
-  columns=fullflexible]
-$SIMU1,16743,0003378751,1,04,+40.388282,-003.649225,+00102.7,-0200.38,
--0035.20,+0033.11,-000.00,-000.02,+000.02,+038.62,+004.25,-099.10,-000.30,
-+005.92,+008.08,-0002.4,+0001.5,-0000.7,004.0,+016.2,085.4,PROBLEM_,00C9*4A
-\end{lstlisting}
-\end{center}
-\begin{itemize}
-  \item Frame 1: \texttt{fix=0} and latitude, longitude and altitude are 0.
-    Flags \texttt{00C2} set bit 1 (GPS\_INVALID), bit 6 and bit 7.
-  \item Frame 2: \texttt{fix=1} with valid coordinates. Flags \texttt{00C0}
-    set only the fixed bits 6 and 7.
-  \item Frame 3: state \texttt{PROBLEM\_}. Flags \texttt{00C9} set bit 0
-    (IMU\_INVALID) and bit 3 (ENV\_INVALID), while the GPS stays valid.
-\end{itemize}
 
 \subsection{Hardware resource usage}
+\label{sec:sw-resources}
 Flash and RAM usage were taken from the memory summary printed by the
-linker at the end of the final build. The build used \texttt{west build
---sysbuild -p auto -b nucleo\_wl55jc} with the board overlay
-\texttt{boards/omar.overlay}, Zephyr 4.4.2 and GCC 14.3.0 from the Zephyr
-SDK 1.0.1.
-\begin{itemize}
-  \item Application image (\texttt{drone\_telemetry}):
-    \begin{itemize}
-      \item Flash 82.52 KiB used out of 95.85 KiB (86.09\,\%).
-      \item RAM 21.31 KiB out of 64 KiB (33.30\,\%).
-    \end{itemize}
-  \item MCUboot bootloader:
-    \begin{itemize}
-      \item Flash 30.11 KiB out of 48 KiB (62.73\,\%).
-      \item RAM 15.44 KiB out of 64 KiB (24.12\,\%).
-    \end{itemize}
-\end{itemize}
-Flash is the tighter constraint: 13.33 KiB remain in the application slot,
-so new code must be measured against this margin. The secure-update
-mechanism already takes part of this budget (Section~\nameref{sec:advanced}).
-RAM has 42.69 KiB free out of 64 KiB.
+linker at the end of the final build (\texttt{west build
+--sysbuild -p auto -b nucleo\_wl55jc}, overlay \texttt{boards/omar.overlay},
+Zephyr 4.4.2, GCC 14.3.0 from Zephyr SDK 1.0.1). The application uses
+82.52 of 95.85 KiB of flash (86.09\,\%) and 21.31 of 64 KiB of RAM
+(33.30\,\%); MCUboot uses 30.11 of 48 KiB of flash (62.73\,\%) and
+15.44 of 64 KiB of RAM (24.12\,\%). Flash is the tighter constraint:
+13.33 KiB remain in the application slot, so new code must be measured
+against this margin.
+
 \subsection{Problems detected and implemented solutions}
 \subsubsection{Local time in Spain.}
 The course requires the GPS time in \texttt{TEST} and \texttt{NORMAL}
-modes to match the local time in Spain, with summer and winter time.
-The GPS reports UTC only, so the firmware adds an offset derived from
-the date (parsed from RMC sentences):
-\begin{itemize}
-  \item UTC+1 h in winter (CET).
-  \item UTC+2 h in summer (CEST), from the last Sunday of March to the
-    last Sunday of October, switching at 01:00 UTC.
-\end{itemize}
-The day of the week uses Tomohiko Sakamoto's algorithm, and the last
-Sunday is $d_{\mathrm{last}} = 31 - w_{31}$, where $w_{31}$ is the weekday
-of the 31st.
-
-\paragraph{Drawback}
-Doing this conversion on the drone would require one firmware build per
-time zone.
-It is better to keep UTC on the drone and let the ground station convert
-to local time. This gives one firmware image for all regions.
-
-\subsubsection{Button bouncing.}
-During development the 60 ms software debounce was removed, because the
-board already had a hardware debouncing circuit. Later, one of the boards
-was found to bounce, so the 60 ms software delay was restored in the work item.
+modes to match the local time in Spain. The GPS reports UTC only, so the
+firmware adds one hour in winter (CET) and two in summer (CEST), from the
+last Sunday of March to the last Sunday of October at 01:00 UTC, using the
+date of the RMC sentences. The weekday comes from Tomohiko Sakamoto's
+algorithm, and the last Sunday is $d_{\mathrm{last}} = 31 - w_{31}$, where
+$w_{31}$ is the weekday of the 31st. The drawback is that each firmware
+build is tied to one time zone; keeping UTC on the drone and converting at
+the ground station would allow one image for all regions.
 
 \subsubsection{TODO: Velocity/IMU.}
 \subsubsection{Main thread stack overflow.}
@@ -600,7 +518,7 @@ from 1024 to 2048 bytes to avoid this error.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.9\linewidth]{images/stack_overflow_error.png}
+  \includegraphics[width=0.6\linewidth]{images/stack_overflow_error.png}
   \caption{Serial log of the stack overflow fault with the original
   1024-byte main stack.}
   \label{fig:sw-stack-overflow}
