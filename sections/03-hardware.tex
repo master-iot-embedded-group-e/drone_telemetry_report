@@ -1,165 +1,226 @@
 \section{Hardware block diagram of the implemented solution}
 
-The prototype is built on a NUCLEO-WL55JC board~\cite{st_um2592,zephyr_board_nucleo_wl55jc}, with an STM32WL55JC microcontroller~\cite{st_ds13293} (Arm Cortex-M4, 256 Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the peripherals and their buses, Figure~\ref{fig:hw-elec} shows the electrical connections with the STM32 pins, and Table~\ref{tab:hw-pins} lists every pin used.
+The prototype is built on a NUCLEO-WL55JC
+board~\cite{st_um2592,zephyr_board_nucleo_wl55jc}, with an
+STM32WL55JC microcontroller~\cite{st_ds13293} (Arm Cortex-M4, 256
+Kbyte flash, 64 Kbyte RAM) and an on-board ST-LINK debugger with a
+Virtual COM Port (VCP). Figure~\ref{fig:hw-block} shows the
+peripherals and their buses, Figure~\ref{fig:hw-elec} shows the
+electrical connections with the STM32 pins, and
+Table~\ref{tab:hw-pins} lists every pin used.
 
 \begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-    blk/.style={draw, rounded corners, align=center, font=\footnotesize, minimum width=3.3cm, minimum height=1cm, fill=boxblue},
-    mcu/.style={draw, rounded corners, align=center, font=\footnotesize, minimum width=4.2cm, minimum height=3.4cm, fill=boxgreen, thick},
-    bus/.style={thick, -{Stealth[length=2mm]}},
-    lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center}
-]
-\node[mcu] (mcu) {NUCLEO-WL55JC\\STM32WL55JC};
-\node[blk, left=2.2cm of mcu, yshift=1.3cm] (ldr) {LDR with power gate};
-\node[blk, left=2.2cm of mcu] (si) {Si7021 T\&H (0x40)\\MPU6050 IMU (0x68)\\(3V3, GND)};
-\node[blk, left=2.2cm of mcu, yshift=-1.3cm] (gps) {PA6H GPS receiver\\(5 V, GND)};
-\node[blk, right=2.2cm of mcu, yshift=1.3cm] (rgb) {RGB LED};
-\node[blk, right=2.2cm of mcu] (btn) {User button B1\\(active low)};
-\node[blk, right=2.2cm of mcu, yshift=-1.3cm] (vcp) {ST-LINK VCP\\(115200 8N1)};
+  \centering
+  \begin{tikzpicture}[
+      blk/.style={draw, rounded corners, align=center,
+        font=\footnotesize, minimum width=3.3cm, minimum height=1cm,
+      fill=boxblue},
+      mcu/.style={draw, rounded corners, align=center,
+        font=\footnotesize, minimum width=4.2cm, minimum height=3.4cm,
+      fill=boxgreen, thick},
+      bus/.style={thick, -{Stealth[length=2mm]}},
+      lbl/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center}
+    ]
+    \node[mcu] (mcu) {NUCLEO-WL55JC\\STM32WL55JC};
+    \node[blk, left=2.2cm of mcu, yshift=1.3cm] (ldr) {LDR with power gate};
+    \node[blk, left=2.2cm of mcu] (si) {Si7021 T\&H (0x40)\\MPU6050
+    IMU (0x68)\\(3V3, GND)};
+    \node[blk, left=2.2cm of mcu, yshift=-1.3cm] (gps) {PA6H GPS
+    receiver\\(5 V, GND)};
+    \node[blk, right=2.2cm of mcu, yshift=1.3cm] (rgb) {RGB LED};
+    \node[blk, right=2.2cm of mcu] (btn) {User button B1\\(active low)};
+    \node[blk, right=2.2cm of mcu, yshift=-1.3cm] (vcp) {ST-LINK
+    VCP\\(115200 8N1)};
 
-\draw[bus, <->] (ldr.east) -- (mcu.west |- ldr.east) node[lbl, midway, above] {GPIO + ADC};
-\draw[bus, <->] (si.east) -- (mcu.west) node[lbl, midway, above] {I2C};
-\draw[bus, <->] (gps.east) -- (mcu.west |- gps.east) node[lbl, midway, above] {UART};
-\draw[bus, ->] (mcu.east |- rgb.west) -- (rgb.west) node[lbl, midway, above] {GPIO};
-\draw[bus, ->] (btn.west) -- (mcu.east) node[lbl, midway, above] {GPIO IRQ};
-\draw[bus, <->] (vcp.west) -- (mcu.east |- vcp.west) node[lbl, midway, above] {UART};
-\end{tikzpicture}
-\caption{Block diagram of the implemented prototype.}
-\label{fig:hw-block}
+    \draw[bus, <->] (ldr.east) -- (mcu.west |- ldr.east) node[lbl,
+    midway, above] {GPIO + ADC};
+    \draw[bus, <->] (si.east) -- (mcu.west) node[lbl, midway, above] {I2C};
+    \draw[bus, <->] (gps.east) -- (mcu.west |- gps.east) node[lbl,
+    midway, above] {UART};
+    \draw[bus, ->] (mcu.east |- rgb.west) -- (rgb.west) node[lbl,
+    midway, above] {GPIO};
+    \draw[bus, ->] (btn.west) -- (mcu.east) node[lbl, midway, above] {GPIO IRQ};
+    \draw[bus, <->] (vcp.west) -- (mcu.east |- vcp.west) node[lbl,
+    midway, above] {UART};
+  \end{tikzpicture}
+  \caption{Block diagram of the implemented prototype.}
+  \label{fig:hw-block}
 \end{figure}
 
 \begin{figure}[H]
-\centering
-\includegraphics[width=0.8\linewidth]{images/schematics.png}
-\captionsetup{width=0.8\linewidth}
-\caption{Electrical connection diagram, drawn with Fritzing~\cite{fritzing}. The board is not a WL55JC but has the same pinout for the relevant signals. Note that the LDR breakout board used in the real prototype is shown in the image as an LDR and 10k resistor.}
-\label{fig:hw-elec}
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/schematics.png}
+  \captionsetup{width=0.8\linewidth}
+  \caption{Electrical connection diagram, drawn with
+    Fritzing~\cite{fritzing}. The board is not a WL55JC but has the
+    same pinout for the relevant signals. Note that the LDR breakout
+    board used in the real prototype is shown in the image as an LDR
+  and 10k resistor.}
+  \label{fig:hw-elec}
 \end{figure}
 
 \begin{table}[H]
-\centering
-\caption{Interfaces, board labels and MCU pins of the peripherals.}
-\label{tab:hw-pins}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}p{4.4cm}X@{}}
-\toprule
-Peripheral & Interface & Board label (MCU pin) & Notes \\\midrule
-LDR & ADC1 channel 5, 12-bit & A0 (PB1) & Internal reference, gain 1 \\
-LDR power & GPIO output, active high & D2 (PB12) & Powers the LDR only during a read \\
-Si7021 and MPU6050 & I2C2, 400 kHz & D14 SDA (PA11), D15 SCL (PA12) & Si7021 at 0x40, MPU6050 at 0x68 \\
-PA6H GPS & USART1, 9600 8N1 & D1 TX (PB6), D0 RX (PB7) & No flow control \\
-RGB LED & GPIO outputs & D4 (PB5), D7 (PC1), D8 (PC2) & Red, green, blue; on/off only \\
-Button B1 & GPIO input, interrupt & B1 (PA0) & Active low, pull-up \\
-ST-LINK VCP & LPUART1, 115200 8N1 & PA2 TX, PA3 RX & Console and MCUmgr \\
-\bottomrule
-\end{tabularx}
+  \centering
+  \caption{Interfaces, board labels and MCU pins of the peripherals.}
+  \label{tab:hw-pins}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}p{4.4cm}X@{}}
+    \toprule
+    Peripheral & Interface & Board label (MCU pin) & Notes \\\midrule
+    LDR & ADC1 channel 5, 12-bit & A0 (PB1) & Internal reference, gain 1 \\
+    LDR power & GPIO output, active high & D2 (PB12) & Powers the LDR
+    only during a read \\
+    Si7021 and MPU6050 & I2C2, 400 kHz & D14 SDA (PA11), D15 SCL
+    (PA12) & Si7021 at 0x40, MPU6050 at 0x68 \\
+    PA6H GPS & USART1, 9600 8N1 & D1 TX (PB6), D0 RX (PB7) & No flow control \\
+    RGB LED & GPIO outputs & D4 (PB5), D7 (PC1), D8 (PC2) & Red,
+    green, blue; on/off only \\
+    Button B1 & GPIO input, interrupt & B1 (PA0) & Active low, pull-up \\
+    ST-LINK VCP & LPUART1, 115200 8N1 & PA2 TX, PA3 RX & Console and MCUmgr \\
+    \bottomrule
+  \end{tabularx}
 \end{table}
 
 \subsection{Light-dependent resistor (LDR)}
-The LDR breakout is a voltage divider read by ADC1 channel 5 (A0, PB1)~\cite{st_rm0453,zephyr_adc}, with 12-bit resolution (0 to 4095), gain 1 and the internal reference. Its \texttt{+} pin is driven from D2 (PB12), which powers the divider only during a read, with a 1\,ms settling delay. A pull-down resistor of about 100\,k$\Omega$ between A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the firmware reports that as an invalid reading. Without it, A0 floats and the ADC returns an arbitrary value.
+The LDR breakout is a voltage divider read by ADC1 channel 5 (A0,
+PB1)~\cite{st_rm0453,zephyr_adc}, with 12-bit resolution (0 to 4095),
+gain 1 and the internal reference. Its \texttt{+} pin is driven from
+D2 (PB12), which powers the divider only during a read, with a 1\,ms
+settling delay. A pull-down resistor of about 100\,k$\Omega$ between
+A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the
+firmware reports that as an invalid reading. Without it, A0 floats
+and the ADC returns an arbitrary value.
 
 The firmware converts the raw ADC value to a percentage with
 \[
-\text{light}\,[\%] = \frac{\text{raw} - \text{dark}}{\text{bright} - \text{dark}} \times 100,
+  \text{light}\,[\%] = \frac{\text{raw} - \text{dark}}{\text{bright}
+  - \text{dark}} \times 100,
 \]
-clamped to 0 to 100\,\%. The calibration points are set per board in the devicetree overlays (Table~\ref{tab:hw-ldr-cal}). Without a calibration overlay the firmware uses 0 and 4095 as the dark and bright points.
+clamped to 0 to 100\,\%. The calibration points are set per board in
+the devicetree overlays (Table~\ref{tab:hw-ldr-cal}). Without a
+calibration overlay the firmware uses 0 and 4095 as the dark and bright points.
 
 \begin{table}[H]
-\centering
-\caption{LDR calibration points per board.}
-\label{tab:hw-ldr-cal}
-\begin{tabular}{@{}lll@{}}
-\toprule
-Board overlay & Dark raw & Bright raw \\\midrule
-\texttt{omar.overlay} & 3500 & 660 \\
-\texttt{carlos.overlay} & 3747 & 512 \\
-\bottomrule
-\end{tabular}
+  \centering
+  \caption{LDR calibration points per board.}
+  \label{tab:hw-ldr-cal}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Board overlay & Dark raw & Bright raw \\\midrule
+    \texttt{omar.overlay} & 3500 & 660 \\
+    \texttt{carlos.overlay} & 3747 & 512 \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \subsection{Si7021 temperature and humidity sensor}
-The Si7021 is at I2C address \texttt{0x40} on I2C2 (SDA on PA11, SCL on PA12, 400 kHz), and is powered from 3V3. The driver uses the no-hold measurement commands, waits 25\,ms for each conversion, and converts the 16-bit raw values as shown in Table~\ref{tab:hw-si7021-cmd}~\cite{module_si7021}. At initialisation it reads the electronic serial number to check the device.
+The Si7021 is at I2C address \texttt{0x40} on I2C2 (SDA on PA11, SCL
+on PA12, 400 kHz), and is powered from 3V3. The driver uses the
+no-hold measurement commands, waits 25\,ms for each conversion, and
+converts the 16-bit raw values as shown in
+Table~\ref{tab:hw-si7021-cmd}~\cite{module_si7021}. At initialisation
+it reads the electronic serial number to check the device.
 
 \begin{table}[H]
-\centering
-\caption{Si7021 commands used by the driver.}
-\label{tab:hw-si7021-cmd}
-\begin{tabular}{@{}lll@{}}
-\toprule
-Command & Code & Use \\\midrule
-Measure relative humidity, no hold & \texttt{0xF5} & $\text{RH} = 125 \cdot \text{raw}/65536 - 6$ \\
-Measure temperature, no hold & \texttt{0xF3} & $T = 175.72 \cdot \text{raw}/65536 - 46.85$ \\
-Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC 0xC9} & Device check at init \\
-\bottomrule
-\end{tabular}
+  \centering
+  \caption{Si7021 commands used by the driver.}
+  \label{tab:hw-si7021-cmd}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Command & Code & Use \\\midrule
+    Measure relative humidity, no hold & \texttt{0xF5} & $\text{RH} =
+    125 \cdot \text{raw}/65536 - 6$ \\
+    Measure temperature, no hold & \texttt{0xF3} & $T = 175.72 \cdot
+    \text{raw}/65536 - 46.85$ \\
+    Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC
+    0xC9} & Device check at init \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \subsection{PA6H GPS receiver}
-The PA6H is connected to USART1 at 9600 baud, 8N1, without flow control. At start-up the firmware waits 1\,s, configures the receiver with the commands in Table~\ref{tab:hw-pmtk}~\cite{module_pa6h}, and then reads NMEA sentences with a 1200\,ms timeout. It parses GGA and RMC sentences. The RMC sentences are parsed in order to obtain the date to adjust the time.
+The PA6H is connected to USART1 at 9600 baud, 8N1, without flow
+control. At start-up the firmware waits 1\,s, configures the receiver
+with the commands in Table~\ref{tab:hw-pmtk}~\cite{module_pa6h}, and
+then reads NMEA sentences with a 1200\,ms timeout. It parses GGA and
+RMC sentences. The RMC sentences are parsed in order to obtain the
+date to adjust the time.
 
 \begin{table}[H]
-\centering
-\caption{PMTK configuration commands sent to the PA6H.}
-\label{tab:hw-pmtk}
-\begin{tabular}{@{}ll@{}}
-\toprule
-Command & Effect \\\midrule
-\texttt{PMTK314} (RMC and GGA only) & Only these two sentences are output \\
-\texttt{PMTK220,1000} & Update rate 1\,Hz (500, 200 and 100\,ms for 2, 5 and 10\,Hz) \\
-\bottomrule
-\end{tabular}
+  \centering
+  \caption{PMTK configuration commands sent to the PA6H.}
+  \label{tab:hw-pmtk}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Command & Effect \\\midrule
+    \texttt{PMTK314} (RMC and GGA only) & Only these two sentences are output \\
+    \texttt{PMTK220,1000} & Update rate 1\,Hz (500, 200 and 100\,ms
+    for 2, 5 and 10\,Hz) \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \subsection{RGB status LED}
-The RGB LED is driven by three GPIO outputs, one per colour (Table~\ref{tab:hw-rgb}).
+The RGB LED is driven by three GPIO outputs, one per colour
+(Table~\ref{tab:hw-rgb}).
 
 \begin{table}[H]
-\centering
-\caption{RGB LED connections.}
-\label{tab:hw-rgb}
-\begin{tabular}{@{}ll@{}}
-\toprule
-LED & Board pinout \\\midrule
-Red & D4 \\
-Green & D7 \\
-Blue & D8 \\
-\bottomrule
-\end{tabular}
+  \centering
+  \caption{RGB LED connections.}
+  \label{tab:hw-rgb}
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    LED & Board pinout \\\midrule
+    Red & D4 \\
+    Green & D7 \\
+    Blue & D8 \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \subsection{MPU6050 inertial measurement unit}
-The MPU6050 is at I2C address \texttt{0x68} on the same bus as the Si7021. The driver reads WHO\_AM\_I (register \texttt{0x75}, expected \texttt{0x68}), resets the device, waits 100\,ms, and wakes it using the X-gyro clock. It then writes the configuration in Table~\ref{tab:hw-mpu} and reads 14 bytes of data from \texttt{ACCEL\_XOUT\_H} (\texttt{0x3B})~\cite{module_mpu6050}.
+The MPU6050 is at I2C address \texttt{0x68} on the same bus as the
+Si7021. The driver reads WHO\_AM\_I (register \texttt{0x75}, expected
+\texttt{0x68}), resets the device, waits 100\,ms, and wakes it using
+the X-gyro clock. It then writes the configuration in
+Table~\ref{tab:hw-mpu} and reads 14 bytes of data from
+\texttt{ACCEL\_XOUT\_H} (\texttt{0x3B})~\cite{module_mpu6050}.
 
 \begin{table}[H]
-\centering
-\caption{MPU6050 register configuration and ranges.}
-\label{tab:hw-mpu}
-\begin{tabular}{@{}llll@{}}
-\toprule
-Register & Address & Value & Meaning \\\midrule
-\texttt{PWR\_MGMT\_1} & \texttt{0x6B} & \texttt{0x80}, then \texttt{0x01} & Reset, then wake with X-gyro clock \\
-\texttt{CONFIG} & \texttt{0x1A} & \texttt{4} & DLPF\_CFG 4 \\
-\texttt{SMPLRT\_DIV} & \texttt{0x19} & \texttt{0} & Binding default \\
-\texttt{GYRO\_CONFIG} & \texttt{0x1B} & FS\_SEL 3 & $\pm$2000\,\textdegree/s, 16.4\,LSB/(\textdegree/s) \\
-\texttt{ACCEL\_CONFIG} & \texttt{0x1C} & AFS\_SEL 2 & $\pm$8\,g, 4096\,LSB/g \\
-\bottomrule
-\end{tabular}
+  \centering
+  \caption{MPU6050 register configuration and ranges.}
+  \label{tab:hw-mpu}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Register & Address & Value & Meaning \\\midrule
+    \texttt{PWR\_MGMT\_1} & \texttt{0x6B} & \texttt{0x80}, then
+    \texttt{0x01} & Reset, then wake with X-gyro clock \\
+    \texttt{CONFIG} & \texttt{0x1A} & \texttt{4} & DLPF\_CFG 4 \\
+    \texttt{SMPLRT\_DIV} & \texttt{0x19} & \texttt{0} & Binding default \\
+    \texttt{GYRO\_CONFIG} & \texttt{0x1B} & FS\_SEL 3 &
+    $\pm$2000\,\textdegree/s, 16.4\,LSB/(\textdegree/s) \\
+    \texttt{ACCEL\_CONFIG} & \texttt{0x1C} & AFS\_SEL 2 & $\pm$8\,g,
+    4096\,LSB/g \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
 \subsection{User button B1}
-The user button B1 is on PA0 and is read as a GPIO input with an interrupt. It is active low with an internal pull-up.
+The user button B1 is on PA0 and is read as a GPIO input with an
+interrupt. It is active low with an internal pull-up.
 
 \subsection{Console, programming and power}
-The console runs on LPUART1 (PA2 TX, PA3 RX) at 115200 baud, 8N1, and is routed to the ST-LINK virtual COM port. The board is programmed and debugged over SWD through the ST-LINK.
+The console runs on LPUART1 (PA2 TX, PA3 RX) at 115200 baud, 8N1, and
+is routed to the ST-LINK virtual COM port. The board is programmed
+and debugged over SWD through the ST-LINK.
 
 \subsection{Prototype photo}
 Figure~\ref{fig:hw-photo} shows the assembled prototype.
 
 \begin{figure}[H]
-\centering
-\includegraphics[width=0.85\linewidth]{images/board.jpg}
-\captionsetup{width=0.85\linewidth}
-\caption{Photograph of the assembled prototype (under the IMU and Si7021 sensor there are connections for VCC, GND and I2C lines).}
-\label{fig:hw-photo}
+  \centering
+  \includegraphics[width=0.85\linewidth]{images/board.jpg}
+  \captionsetup{width=0.85\linewidth}
+  \caption{Photograph of the assembled prototype (under the IMU and
+  Si7021 sensor there are connections for VCC, GND and I2C lines).}
+  \label{fig:hw-photo}
 \end{figure}
-
