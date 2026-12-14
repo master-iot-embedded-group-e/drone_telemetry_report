@@ -588,7 +588,20 @@ to local time. This gives one firmware image for all regions.
 \subsubsection{Button bouncing.}
 During development the 60 ms software debounce was removed, because the
 board already had a hardware debouncing circuit. Later, one of the boards
-was found to bounce, so the 60 ms softwaredelay was restored in the work item.
+was found to bounce, so the 60 ms software delay was restored in the work item.
 
 \subsubsection{TODO: Velocity/IMU.}
-\subsubsection{TODO: Main thread stack size increase.}
+\subsubsection{Main thread stack overflow.}
+With the main thread stack at 1024 bytes (\texttt{CONFIG\_MAIN\_STACK\_SIZE}),
+the firmware raised a stack overflow fault during execution. A
+stacking error occurred, followed by a data access violation, and Zephyr halted
+the system (Figure~\ref{fig:sw-stack-overflow}). The stack was increased
+from 1024 to 2048 bytes to avoid this error.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{images/stack_overflow_error.png}
+  \caption{Serial log of the stack overflow fault with the original
+  1024-byte main stack.}
+  \label{fig:sw-stack-overflow}
+\end{figure}
