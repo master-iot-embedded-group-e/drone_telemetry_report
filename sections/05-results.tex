@@ -22,7 +22,7 @@ T6 & SR9, SM1--SM4, SM6, GR5 & SIMU mode, serial capture of 290\,s & Pass: 2904 
 T7 & SM2, SM7 & Simulator receiving board frames; LED colour in SIMU & Pass: valid frames, no parser errors after connection; LED white; Figure~\ref{fig:res-simulator} \\
 T8 & GR3, SM5, NM5 & GPS without fix and GPS disconnected & Pass: 12\,s without fix stayed IDLE; disconnected: flag 0x0002 set, PROBLEM 5.0\,s later, IDLE on reconnection; no frame lost \\
 T9 & GR3, SM5 & Supply of the Si7021 and the MPU6050 removed, LDR signal removed; then reconnected & Partial: removing either I2C supply made both I2C sensors fail, both flagged invalid, PROBLEM after 2 to 7\,s, both recovered on reconnection without reset; open LDR input reads 75 to 83\,\% and is not detected \\
-T10 & GR1 & Continuous run of 1\,h in SIMU mode, unattended & Pass: 61\,min, 36\,658 valid frames, no sequence gaps, period 100\,ms in every frame; IDLE throughout, also while the GPS had no fix (44\,\% of the frames) \\
+T10 & GR1 & Continuous run of 1\,h in SIMU mode, unattended & Pass: 61\,min, 36\,658 valid frames, no sequence gaps; IDLE throughout, also while the GPS had no fix (44\,\% of the frames) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -30,7 +30,7 @@ T10 & GR1 & Continuous run of 1\,h in SIMU mode, unattended & Pass: 61\,min, 36\
 \subsection{Sensor validation and TEST MODE}
 \label{sec:res-test}
 
-In TEST mode at rest (T1), the board printed 212 reports with a mean period of 2.004\,s (2.000 to 2.007\,s, standard deviation 1.3\,ms). Listing~\ref{lst:res-test} shows one of them: GPS with fix, accelerations close to $(0, 0, 9.8)$\,m/s$^2$, gyroscope rates below 0.1\,\textdegree/s, light, temperature and humidity, and the tracker state. Periods measured on the PC clock are about 0.2\,\% longer than nominal, but not those measured with the board timestamp (T6), so the offset comes from the difference between the two clocks rather than from the firmware.
+In TEST mode at rest (T1), the board printed 212 reports with a mean period of 2.004\,s (2.000 to 2.007\,s, standard deviation 1.3\,ms). Listing~\ref{lst:res-test} shows one of them: GPS with fix, accelerations close to $(0, 0, 9.8)$\,m/s$^2$, gyroscope rates below 0.1\,\textdegree/s, light, temperature and humidity, and the tracker state.
 
 The LDR (T2) uses the calibration of \code{carlos.overlay} (Table~\ref{tab:hw-ldr-cal}). It read 92 to 99\,\% in direct sun and 9 to 10\,\% with a black cloth on the sensor. Covering the whole corner of the board with an opaque mug only lowered the reading to 67 to 73\,\%, because the RGB LED next to the LDR lights it from inside the cover (Section~\ref{sec:res-robust}).
 
