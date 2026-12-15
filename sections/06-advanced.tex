@@ -74,17 +74,17 @@ names MCUboot expects~\cite{mcuboot_zephyr} (Figure~\ref{fig:adv-flash}).
       \draw[fill=\fillc] (\start,0) rectangle ++(\size,1);
       \node at (\start+\size/2,0.5) {\name};
     }
-    \node[below] at (24,0) {48 KB};
-    \node[below] at (97,0) {98 KB};
-    \node[below] at (196,0) {100 KB};
-    \node[below] at (251,0) {10 KB};
+    \node[below] at (24,0) {48 KiB};
+    \node[below] at (97,0) {98 KiB};
+    \node[below] at (196,0) {100 KiB};
+    \node[below] at (251,0) {10 KiB};
     \node[above, font=\scriptsize\ttfamily] at (0,1) {0x00000};
     \node[above, font=\scriptsize\ttfamily] at (48,1) {0x0C000};
     \node[above, font=\scriptsize\ttfamily] at (146,1) {0x24800};
     \node[above, font=\scriptsize\ttfamily] at (236,1) {0x3D800};
     \draw[->] (251,-0.9) node[below] {storage} -- (251,-0.45);
   \end{tikzpicture}
-  \caption{Flash partitions of the 256 KB STM32WL55JC flash.}
+  \caption{Flash partitions of the 256 KiB STM32WL55JC flash.}
   \label{fig:adv-flash}
 \end{figure}
 
@@ -92,8 +92,8 @@ The upgrade mode is \code{swap-using-offset}, the sysbuild
 default~\cite{mcuboot_design}. A swap, rather than an overwrite, is
 what makes rollback possible: the previous image is kept in slot 1
 until the new one is confirmed. This algorithm also explains why slot
-1 is exactly 2 KB larger than slot 0. The STM32WL55 flash is erased
-in 2 KB pages (\code{erase-block-size = <2048>} in the SoC
+1 is exactly 2 KiB larger than slot 0. The STM32WL55 flash is erased
+in 2 KiB pages (\code{erase-block-size = <2048>} in the SoC
 devicetree), and the algorithm needs one spare sector in the
 secondary slot instead of a separate scratch partition. The new image
 is uploaded starting at the second sector of slot 1. During the swap,
@@ -103,7 +103,7 @@ of slot 1 to sector $N$ of slot 0, and repeats until both images have
 been exchanged. The first sector of slot 1 is the room that lets the
 sectors move down one position, so the most memory-efficient layout
 is a secondary slot one sector larger than the
-primary~\cite{mcuboot_design}: $98 + 2 = 100$~KB. Swap progress is
+primary~\cite{mcuboot_design}: $98 + 2 = 100$~KiB. Swap progress is
 recorded in a trailer at the end of each slot (magic,
 \code{image_ok}, \code{copy_done}), so a swap interrupted by a reset
 or a power cut resumes on the next boot.
@@ -206,11 +206,11 @@ version 1.0.0. Each faulty image carries one deliberate defect
     during its test run is only reverted after a manual reset.
   \item Downgrade prevention was deliberately left out, to avoid
     adding more requirements and conditions, so an older image signed
-    with our key is accepted.
+    with our key is accepted, so test images 0.13.0 to 0.16.0 were not rejected for being older than 1.0.1.
   \item The mechanism costs memory (Figure~\ref{fig:adv-flash}): the
-    flash available to the application drops from 246 to 98~KB, and
+    flash available to the application drops from 246 to 98~KiB, and
     13.33~KiB remain free (Section~\ref{sec:sw-resources}). According to
     the Zephyr ROM report~\cite{zephyr_optimization_tools}, any one of
     our drivers would still fit, the largest being the IMU at about
-    11~KB including its maths library and the I2C driver.
+    11~KiB including its maths library and the I2C driver.
 \end{itemize}
