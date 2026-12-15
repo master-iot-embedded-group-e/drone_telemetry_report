@@ -19,43 +19,48 @@ Table~\ref{tab:res-tests}.
   SR2 & Acceleration on X, Y, Z in m/s$^2$ & Implemented & T1 \\
   SR3 & Angular velocity on X, Y, Z in deg/s & Implemented & T1 \\
   SR4 & Roll, pitch and yaw by gyroscope integration from zero &
-  Implemented & Euler integration at 50 Hz; T5: yaw drift below 3\textdegree{} in 8\,min, isolated steps (Section~\ref{sec:res-robust}) \\
+  Implemented & Euler integration at 50 Hz; T5: yaw drift below
+  3\textdegree{} in 8\,min, isolated steps (Section~\ref{sec:res-robust}) \\
   SR5 & Ambient light in \%, calibrated 0 and 100\% & Implemented &
   Two-point calibration; T2 \\
   SR6 & Temperature and humidity (Si7021) & Implemented & T1 \\
-  SR7 & Exactly IDLE, FLYING and PROBLEM, PROBLEM first & Implemented & T4 \\
+  SR7 & Exactly \texttt{IDLE}, \texttt{FLYING} and \texttt{PROBLEM},
+  \texttt{PROBLEM} first & Implemented & T4 \\
   SR8 & Telemetry over the ST-LINK virtual COM port & Implemented & T1, T6 \\
-  SR9 & Mandatory SIMU mode & Implemented & T6, T7 \\\midrule
+  SR9 & Mandatory \texttt{SIMU} mode & Implemented & T6, T7 \\\midrule
   \multicolumn{4}{@{}l}{\textit{General}} \\
-  GR1 & Robust continuous operation & Implemented & T10: 61\,min without a lost frame \\
+  GR1 & Robust continuous operation & Implemented & T10: 61\,min
+  without a lost frame \\
   GR2 & Task partitioning and threads & Implemented & Four threads,
   event-driven control (Figure~\ref{fig:sw-sync}) \\
   GR3 & Sensor errors and missing fix do not block & Implemented &
   Driver re-initialisation, validity flags; T8, T9 \\
   GR4 & No motor or actuator control & Implemented & Only the RGB LED
   is driven \\
-  GR5 & No extra text in SIMU mode & Implemented & Application
+  GR5 & No extra text in \texttt{SIMU} mode & Implemented & Application
   logging compiled out; T6 \\
   GR6 & Minimum power consumption & Partial & ADC runtime PM, LDR
   powered only while sampling, event-driven threads; Stop modes
-  locked out, WFI sleep (\code{CONFIG_PM=y}); Section~\ref{sec:sw-impl} \\\midrule
-  \multicolumn{4}{@{}l}{\textit{TEST mode}} \\
+  locked out, WFI sleep (\code{CONFIG_PM=y});
+  Section~\ref{sec:sw-impl} \\\midrule
+  \multicolumn{4}{@{}l}{\textit{\texttt{TEST} mode}} \\
   TM1 & Connection and sensor check & Implemented & Missing sensor
   printed as \code{n/a}; T9 \\
   TM2, TM3 & All values every 2 s & Implemented & T1: period 2.004\,s \\
   TM4 & Blue LED & Implemented & Section~\ref{sec:sw-modes} \\
   TM5, TM6 & Content of the human-readable output & Implemented &
   Listing~\ref{lst:res-test} \\\midrule
-  \multicolumn{4}{@{}l}{\textit{NORMAL mode}} \\
+  \multicolumn{4}{@{}l}{\textit{\texttt{NORMAL} mode}} \\
   NM1 & IMU sampling cadence & Implemented & 50 Hz \\
   NM2 & Slower GPS, light and environment updates & Implemented & GPS
   1 Hz; light, temperature and humidity every 2 s \\
   NM3 & Report every 5 s & Implemented & T3: period 5.012\,s \\
-  NM4 & Mean, minimum and maximum over 30 s & Implemented & T3, Figure~\ref{fig:sw-stats} \\
-  NM5 & Tracker state thresholds; no fix alone is not PROBLEM &
+  NM4 & Mean, minimum and maximum over 30 s & Implemented & T3,
+  Figure~\ref{fig:sw-stats} \\
+  NM5 & Tracker state thresholds; no fix alone is not \texttt{PROBLEM} &
   Implemented & T4, T8 \\
   NM6 & LED green, yellow, red by tracker state & Implemented & T4 \\\midrule
-  \multicolumn{4}{@{}l}{\textit{SIMU mode}} \\
+  \multicolumn{4}{@{}l}{\textit{\texttt{SIMU} mode}} \\
   SM1 & One frame every 100 ms & Implemented & T6, T10 \\
   SM2 & Frame over the virtual COM port & Implemented & T7 \\
   SM3, SM4 & Fixed-width ASCII frame of Section 2.4 of the
@@ -67,6 +72,7 @@ Table~\ref{tab:res-tests}.
   \multicolumn{4}{@{}l}{\textit{Advanced}} \\
   ADV1--ADV6 & Secure firmware update (our proposal) & Implemented &
   Tables~\ref{tab:adv-req} and \ref{tab:adv-tests} \\
-  -- & ADVANCED MODE after SIMU in the B1 sequence & Partial &
-  Update accepted in every mode; no ADVANCED state in the mode FSM; Section~\ref{sec:advanced} \\
+  -- & ADVANCED MODE after \texttt{SIMU} in the B1 sequence & Partial &
+  Update accepted in every mode; no ADVANCED state in the mode FSM;
+  Section~\ref{sec:advanced} \\
 \end{longtable}

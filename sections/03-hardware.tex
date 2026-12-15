@@ -47,18 +47,6 @@ Table~\ref{tab:hw-pins} lists every pin used.
   \label{fig:hw-block}
 \end{figure}
 
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.8\linewidth]{images/schematics.png}
-  \captionsetup{width=0.8\linewidth}
-  \caption{Electrical connection diagram, drawn with
-    Fritzing~\cite{fritzing}. The board is not a WL55JC but has the
-    same pinout for the relevant signals. Note that the LDR breakout
-    board used in the real prototype is shown in the image as an LDR
-  and 10k resistor.}
-  \label{fig:hw-elec}
-\end{figure}
-
 \begin{table}[H]
   \centering
   \caption{Interfaces, board labels and MCU pins of the peripherals.}
@@ -79,6 +67,18 @@ Table~\ref{tab:hw-pins} lists every pin used.
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.8\linewidth]{images/schematics.png}
+  \captionsetup{width=0.8\linewidth}
+  \caption{Electrical connection diagram, drawn with
+    Fritzing~\cite{fritzing}. The board is not a WL55JC but has the
+    same pinout for the relevant signals. Note that the LDR breakout
+    board used in the real prototype is shown in the image as an LDR
+  and 10k resistor.}
+  \label{fig:hw-elec}
+\end{figure}
 
 \subsection{Light-dependent resistor (LDR)}
 The LDR breakout is a voltage divider read by ADC1 channel 5 (A0,

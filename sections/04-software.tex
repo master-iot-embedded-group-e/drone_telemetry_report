@@ -20,8 +20,9 @@ separate projects under \texttt{modules/}.
 The repository is organized as follows:
 \begin{itemize}
   \item \texttt{src/main.c} handles initialization and the main event loop.
-  \item \texttt{src/control.c} implements the TEST/NORMAL/SIMU mode FSM and
-    the drone states (IDLE, FLYING, PROBLEM).
+  \item \texttt{src/control.c} implements the
+    \texttt{TEST}/\texttt{NORMAL}/\texttt{SIMU} mode FSM and
+    the drone states (\texttt{IDLE}, \texttt{FLYING}, \texttt{PROBLEM}).
   \item \texttt{src/sensors/} holds one thread per sensor group.
   \item \texttt{src/actuators/} contains the button and RGB LED drivers.
   \item \texttt{src/io/} contains the GPIO helpers.
@@ -76,18 +77,20 @@ and what paces them.
 
       % Ambient loop (2 s)
       \draw[fr] (-0.9,-1.0) rectangle (2.7,-4.3);
-      \node[font=\scriptsize, anchor=north west] at (-0.85,-1.05) {loop, 2 s timer};
+      \node[font=\scriptsize, anchor=north west] at (-0.85,-1.05)
+      {loop, 2 s timer};
       \draw[msg] (0,-2.2) -- (0.6,-2.2) -- (0.6,-2.5) -- (0,-2.5);
       \node[lb] at (0.7,-2.35) {ldr\_read()};
       \draw[msg] (0,-2.8) -- (0.6,-2.8) -- (0.6,-3.1) -- (0,-3.1);
       \node[lb] at (0.7,-2.95) {si7021\_read()};
       \draw[msg] (0,-3.7) -- (9,-3.7);
-      \node[font=\scriptsize, anchor=south] at (5.4,-3.68) {snapshot
-      set (LDR, Si7021)};
+      \node[font=\scriptsize, anchor=south] at (5.4,-3.68)
+      {ambient\_snapshot\_set()};
 
       % IMU loop (20 ms)
       \draw[fr] (2.1,-4.7) rectangle (5.7,-7.9);
-      \node[font=\scriptsize, anchor=north west] at (2.15,-4.75) {loop, 20 ms timer};
+      \node[font=\scriptsize, anchor=north west] at (2.15,-4.75)
+      {loop, 20 ms timer};
       \draw[msg] (3,-5.8) -- (3.6,-5.8) -- (3.6,-6.1) -- (3,-6.1);
       \node[lb] at (3.7,-5.95) {imu\_read()};
       \draw[msg] (3,-6.4) -- (9,-6.4);
@@ -97,14 +100,15 @@ and what paces them.
       \node[font=\scriptsize, anchor=south] at (7.5,-7.1) {post EV\_IMU};
 
       % GPS loop (1 Hz, blocking UART read)
-      \draw[fr] (5.1,-8.3) rectangle (8.7,-10.9);
-      \node[font=\scriptsize, anchor=north west] at (5.15,-8.35) {loop, 1.2 s timeout};
-      \draw[msg] (6,-8.8) -- (6.5,-8.8) -- (6.5,-9.1) -- (6,-9.1);
-      \node[lb] at (6.6,-8.95) {UART read};
-      \draw[msg] (6,-9.4) -- (6.5,-9.4) -- (6.5,-9.7) -- (6,-9.7);
-      \node[lb] at (6.6,-9.55) {nmea parse};
-      \draw[msg] (6,-10.3) -- (9,-10.3);
-      \node[font=\scriptsize, anchor=south] at (7.35,-10.35)
+      \draw[fr] (5.1,-8.3) rectangle (8.7,-11.2);
+      \node[font=\scriptsize, anchor=north west] at (5.15,-8.35)
+      {loop, 1.2 s timeout};
+      \draw[msg] (6,-9.2) -- (6.5,-9.2) -- (6.5,-9.5) -- (6,-9.5);
+      \node[lb] at (6.6,-9.35) {uart\_read()};
+      \draw[msg] (6,-9.8) -- (6.5,-9.8) -- (6.5,-10.1) -- (6,-10.1);
+      \node[lb] at (6.6,-9.95) {nmea\_parse()};
+      \draw[msg] (6,-10.7) -- (9,-10.7);
+      \node[font=\scriptsize, anchor=south] at (7.35,-10.75)
       {gps\_snapshot\_set()};
 
       % Main thread: waits on events, then copies snapshots and runs the FSM
@@ -122,7 +126,7 @@ and what paces them.
   \caption{Thread interaction. Each sensor thread writes its own
     mutex-protected snapshot. The main thread wakes on the events
     posted to \texttt{e\_inputs}, copies the snapshots it needs and then
-  runs the FSM. Priorities are Zephyr preemptive priorities (a lower
+    runs the FSM. Priorities are Zephyr preemptive priorities (a lower
   value means a higher priority).}
   \label{fig:sw-sync}
 \end{figure}
@@ -151,9 +155,7 @@ blocking ADC and I2C work in thread context. The button on
 the interrupt only reschedules a delayable work
 item~\cite{zephyr_workqueue} with a 60 ms delay, so bounce edges
 collapse into one check. The handler posts \texttt{EV\_BUTTON} only
-on a release-to-press transition. The software debounce was once
-removed, because the boards have a hardware debouncing circuit, and
-restored when one board was found to bounce. The LED blink uses a work
+on a release-to-press transition. The LED blink uses a work
 item too, since it needs delays but must not block a thread.
 
 \subsubsection{Low-power strategy.}
@@ -207,7 +209,7 @@ the IMU estimates its bias during 2 s at rest.
 
 \subsubsection{Tracker states.}
 The drone state is evaluated on every IMU sample (50 Hz) in all modes,
-but the LED shows it only in NORMAL (Figure~\ref{fig:sw-states}).
+but the LED shows it only in \texttt{NORMAL} (Figure~\ref{fig:sw-states}).
 \begin{itemize}
   \item \texttt{IDLE} (green): the initial state. Reached after 150 consecutive
     samples (3 s) without motion.
@@ -255,7 +257,7 @@ state is kept.
   \label{fig:sw-states}
 \end{figure}
 
-\subsubsection{NORMAL statistics.}
+\subsubsection{\texttt{NORMAL} statistics.}
 Every 30 s (\texttt{NORMAL\_STATS\_WINDOW\_MS}) \texttt{NORMAL} prints the mean,
 minimum and maximum of the acceleration norm and rotation rate, taken from
 each valid IMU sample, and of light, temperature and humidity, taken from
@@ -285,7 +287,8 @@ roll and pitch from the mean acceleration $\bar{\mathbf{a}}$ (yaw starts
 at 0):
 \[
   \phi_0=\operatorname{atan2}(\bar a_y,\bar a_z),\qquad
-  \theta_0=\operatorname{atan2}\!\bigl(-\bar a_x,\sqrt{\bar a_y^2+\bar a_z^2}\bigr)
+  \theta_0=\operatorname{atan2}\!\bigl(-\bar a_x,\sqrt{\bar
+  a_y^2+\bar a_z^2}\bigr)
 \]
 Calibration needs at least 50 valid reads. If it fails, the bias is zero,
 the gravity reference is 9.81 m/s$^2$, the initial attitude is zero and the
@@ -345,8 +348,8 @@ integrated twice, velocity first:
     fixed constants that have not been validated against flight data.
 \end{itemize}
 
-\subsection{SIMU protocol implementation}
-The SIMU protocol is implemented in \texttt{src/utils/report.c} (frame
+\subsection{\texttt{SIMU} protocol implementation}
+The \texttt{SIMU} protocol is implemented in \texttt{src/utils/report.c} (frame
 formatting and flags) and \texttt{src/control.c} (sampling and output). It
 is a single ASCII line per frame, in NMEA style, sent over the console UART.
 
@@ -425,7 +428,12 @@ the flags to know whether a value is valid.
 \end{itemize}
 
 \subsubsection{Captured frame.}
-The frame below was captured from the board in SIMU mode without a GPS fix: \texttt{fix=0}, latitude, longitude and altitude are 0, and flags \texttt{00C2} set bit 1 (GPS\_INVALID) and the fixed bits 6 and 7. The position and attitude values reflect the inertial drift described in Section~\ref{sec:sw-meas}. Section~\ref{sec:res-simu} validates the frames over time.
+The frame below was captured from the board in \texttt{SIMU} mode without a
+GPS fix: \texttt{fix=0}, latitude, longitude and altitude are 0, and
+flags \texttt{00C2} set bit 1 (GPS\_INVALID) and the fixed bits 6 and
+7. The position and attitude values reflect the inertial drift
+described in Section~\ref{sec:sw-meas}. Section~\ref{sec:res-simu}
+validates the frames over time.
 \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
@@ -437,7 +445,7 @@ $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
 \label{sec:sw-resources}
 Flash and RAM usage were taken from the memory summary printed by the
 linker at the end of the final build (\texttt{west build
---sysbuild -p auto -b nucleo\_wl55jc}, overlay \texttt{boards/omar.overlay},
+  --sysbuild -p auto -b nucleo\_wl55jc}, overlay \texttt{boards/omar.overlay},
 Zephyr 4.4.2, GCC 14.3.0 from Zephyr SDK 1.0.1). The application uses
 82.52 of 95.85 KiB of flash (86.09\,\%) and 21.31 of 64 KiB of RAM
 (33.30\,\%); MCUboot uses 30.11 of 48 KiB of flash (62.73\,\%) and
@@ -466,7 +474,7 @@ from 1024 to 2048 bytes to avoid this error.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.6\linewidth]{images/stack_overflow_error.png}
+  \includegraphics[width=0.9\linewidth]{images/stack_overflow_error.png}
   \caption{Serial log of the stack overflow fault with the original
   1024-byte main stack.}
   \label{fig:sw-stack-overflow}
