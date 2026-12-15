@@ -159,10 +159,7 @@ item too, since it needs delays but must not block a thread.
 \texttt{CONFIG\_TICKLESS\_KERNEL=y} removes the periodic tick, so the
 kernel only wakes for the next timer
 deadline~\cite{zephyr_scheduling}. All threads block on events,
-timers or UART reads, with no polling. The LDR power gate (PB12) is
-switched with \texttt{pm\_device\_runtime\_get()} and
-\texttt{pm\_device\_runtime\_put()} around each
-read~\cite{zephyr_pm_device_runtime}. The system policy is enabled
+timers or UART reads, with no polling. The system policy is enabled
 (\texttt{CONFIG\_PM=y})~\cite{zephyr_pm_system}, and
 \texttt{pm\_setup()} in \texttt{main.c} locks suspend-to-idle, so the
 CPU sleeps in WFI between events and never enters Stop mode, which
@@ -222,7 +219,7 @@ but the LED shows it only in NORMAL (Figure~\ref{fig:sw-states}).
     30 m/s$^2$ (impact); free fall (acceleration below 3 m/s$^2$ for 5
     consecutive samples); roll or pitch above 60 deg for 25 samples (0.5 s);
     IMU invalid for 10 samples; environmental sensor invalid for 150 samples
-    (3 s); GPS invalid for 250 samples (5 s).
+    (3 s); no GPS data for 250 samples (5 s).
 \end{itemize}
 An impact or free fall sets a crash flag that is held until the drone has
 been at rest for 3 s. \texttt{PROBLEM} is checked first, then
