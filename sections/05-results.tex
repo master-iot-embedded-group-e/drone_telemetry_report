@@ -4,7 +4,7 @@
 \subsection{Test methodology}
 \label{sec:res-method}
 
-The tests below were carried out manually during development; this section collects the evidence for the delivered firmware 1.0.1 (commit \code{b67bf70} on \code{develop}), whose image was confirmed as active in slot~0 with smpmgr. The board was the NUCLEO-WL55JC with the sensors and wiring of Table~\ref{tab:hw-pins}. The console was captured at 115200\,baud on the PC, with a host timestamp on every line, so periods and reaction times are measured on the PC clock. SIMU frames were checked for length, checksum, field widths, sequence numbers and period. Tests T1 to T7 were run on 13~Dec~2026 outdoors, on a terrace surrounded by buildings (partial sky view); T8 to T10 indoors. From a cold start the GPS reached its first fix in 1\,min 44\,s, with 4 to 7 satellites in use. The board was kept still during the 2\,s gyroscope calibration at boot. Table~\ref{tab:res-tests} summarises the tests.
+The tests below were carried out manually during development; this section collects the evidence for firmware 1.0.1, whose image was confirmed as active in slot~0 with smpmgr; the submitted version 1.0.2 differs only in power management (Section~\ref{sec:sw-impl}). The board was the NUCLEO-WL55JC with the sensors and wiring of Table~\ref{tab:hw-pins}. The console was captured at 115200\,baud on the PC, with a host timestamp on every line, so periods and reaction times are measured on the PC clock. SIMU frames were checked for length, checksum, field widths, sequence numbers and period. Tests T1 to T7 were run on 13~Dec~2026 outdoors, on a terrace surrounded by buildings (partial sky view); T8 to T10 indoors. From a cold start the GPS reached its first fix in 1\,min 44\,s, with 4 to 7 satellites in use. The board was kept still during the 2\,s gyroscope calibration at boot. Table~\ref{tab:res-tests} summarises the tests.
 
 \begin{table}[H]
 \centering
@@ -14,7 +14,7 @@ The tests below were carried out manually during development; this section colle
 \begin{tabularx}{\linewidth}{@{}p{0.7cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.7cm}>{\raggedright\arraybackslash}X@{}}
 \toprule ID & Requirements & Procedure & Result \\\midrule
 T1 & SR1--SR3, SR6, TM2--TM5 & TEST mode at rest, serial capture & Pass: 212 reports, period 2.004\,s (2.000 to 2.007\,s); Listing~\ref{lst:res-test} \\
-T2 & SR5 & LDR covered and under direct light & Pass: 92 to 99\,\% in direct sun, 9 to 10\,\% covered with paper \\
+T2 & SR5 & LDR covered and under direct light & Pass: 92 to 99\,\% in direct sun, 9 to 10\,\% covered with a black cloth \\
 T3 & NM3, NM4 & NORMAL mode for at least 60 s & Pass: period 5.012\,s (5.011 to 5.015\,s), statistics every 30.07\,s \\
 T4 & SR7, NM5, NM6 & Rest, movement, tilt over 60\textdegree{} and a short drop & Pass: IDLE green, FLYING yellow, PROBLEM red at 63.7\textdegree{} pitch and after the drop (peak 50.9\,m/s$^2$), IDLE again at rest \\
 T5 & SR4 & Board at rest for 11\,min, attitude drift & Partial: first 8\,min, roll and pitch within $\pm$0.35\textdegree{}, yaw drift below 3\textdegree{}; then three isolated yaw steps of about 18\textdegree{} from single corrupted gyroscope samples (Section~\ref{sec:res-robust}) \\
@@ -30,9 +30,9 @@ T10 & GR1 & Continuous run of 1\,h in SIMU mode, unattended & Pass: 61\,min, 36\
 \subsection{Sensor validation and TEST MODE}
 \label{sec:res-test}
 
-In TEST mode at rest (T1), the board printed 212 reports with a mean period of 2.004\,s (2.000 to 2.007\,s, standard deviation 1.3\,ms). Listing~\ref{lst:res-test} shows one of them: GPS with fix, accelerations close to $(0, 0, 9.8)$\,m/s$^2$, gyroscope rates below 0.1\,\textdegree/s, light, temperature and humidity, and the tracker state. The periods measured in all modes are about 0.2\,\% longer than nominal; the offset is constant, which points to the difference between the board and PC clocks rather than to the firmware (not measured).
+In TEST mode at rest (T1), the board printed 212 reports with a mean period of 2.004\,s (2.000 to 2.007\,s, standard deviation 1.3\,ms). Listing~\ref{lst:res-test} shows one of them: GPS with fix, accelerations close to $(0, 0, 9.8)$\,m/s$^2$, gyroscope rates below 0.1\,\textdegree/s, light, temperature and humidity, and the tracker state. Periods measured on the PC clock are about 0.2\,\% longer than nominal, but not those measured with the board timestamp (T6), so the offset comes from the difference between the two clocks rather than from the firmware.
 
-The LDR (T2) uses the calibration of \code{carlos.overlay} (Table~\ref{tab:hw-ldr-cal}). It read 92 to 99\,\% in direct sun and 9 to 10\,\% with a sheet of paper on the sensor. Covering the whole corner of the board with an opaque mug only lowered the reading to 67 to 73\,\%, because the RGB LED next to the LDR lights it from inside the cover (Section~\ref{sec:res-robust}).
+The LDR (T2) uses the calibration of \code{carlos.overlay} (Table~\ref{tab:hw-ldr-cal}). It read 92 to 99\,\% in direct sun and 9 to 10\,\% with a black cloth on the sensor. Covering the whole corner of the board with an opaque mug only lowered the reading to 67 to 73\,\%, because the RGB LED next to the LDR lights it from inside the cover (Section~\ref{sec:res-robust}).
 
 \begin{lstlisting}[style=terminal, escapeinside={(*@}{@*)}, caption={TEST mode report at rest (T1). Position digits after the second decimal blacked out for privacy.}, label=lst:res-test]
 MODE: TEST

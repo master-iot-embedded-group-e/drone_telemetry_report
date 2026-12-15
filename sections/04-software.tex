@@ -159,10 +159,7 @@ item too, since it needs delays but must not block a thread.
 \texttt{CONFIG\_TICKLESS\_KERNEL=y} removes the periodic tick, so the
 kernel only wakes for the next timer
 deadline~\cite{zephyr_scheduling}. All threads block on events,
-timers or UART reads, with no polling. The LDR power gate (PB12) is
-switched with \texttt{pm\_device\_runtime\_get()} and
-\texttt{pm\_device\_runtime\_put()} around each
-read~\cite{zephyr_pm_device_runtime}. The system policy is enabled
+timers or UART reads, with no polling. The system policy is enabled
 (\texttt{CONFIG\_PM=y})~\cite{zephyr_pm_system}, and
 \texttt{pm\_setup()} in \texttt{main.c} locks suspend-to-idle, so the
 CPU sleeps in WFI between events and never enters Stop mode, which
@@ -222,7 +219,7 @@ but the LED shows it only in NORMAL (Figure~\ref{fig:sw-states}).
     30 m/s$^2$ (impact); free fall (acceleration below 3 m/s$^2$ for 5
     consecutive samples); roll or pitch above 60 deg for 25 samples (0.5 s);
     IMU invalid for 10 samples; environmental sensor invalid for 150 samples
-    (3 s); GPS invalid for 250 samples (5 s).
+    (3 s); no GPS data for 250 samples (5 s).
 \end{itemize}
 An impact or free fall sets a crash flag that is held until the drone has
 been at rest for 3 s. \texttt{PROBLEM} is checked first, then
@@ -276,120 +273,71 @@ accumulators are then reset.
 \label{sec:sw-meas}
 \subsubsection{Units and calibration.}
 The MPU6050 driver returns acceleration in m/s$^2$ and angular rate in
-rad/s. \texttt{imu\_read()} converts the rate to deg/s once, and all later
-processing uses these units:
+rad/s; \texttt{imu\_read()} converts the rate to deg/s once, and all later
+processing uses these units. The IMU thread samples at a nominal 20 ms
+period (50 Hz). At boot the device must stay at rest while $N=100$ samples
+are taken (about 2 s). From them the thread computes the gyro bias
+$\mathbf{b}_g=\frac{1}{N}\sum\boldsymbol{\omega}_i$, which is subtracted
+from every later sample, the gravity reference
+$g_{\mathrm{ref}}=\frac{1}{N}\sum\lVert\mathbf{a}_i\rVert$, and the initial
+roll and pitch from the mean acceleration $\bar{\mathbf{a}}$ (yaw starts
+at 0):
 \[
-  \omega_{\mathrm{deg/s}}=\omega_{\mathrm{rad/s}}\cdot\frac{180}{\pi}
+  \phi_0=\operatorname{atan2}(\bar a_y,\bar a_z),\qquad
+  \theta_0=\operatorname{atan2}\!\bigl(-\bar a_x,\sqrt{\bar a_y^2+\bar a_z^2}\bigr)
 \]
-The IMU thread samples at a nominal 20 ms
-period (50 Hz). At boot the device must stay at rest while 100 samples are
-taken (about 2 s). The thread computes:
-\begin{itemize}
-  \item the gyro bias, as the mean angular rate, which is subtracted from
-    every later sample, over $N=100$ samples:
-    \[
-      \mathbf{b}_g=\frac{1}{N}\sum_{i=1}^{N}\boldsymbol{\omega}_i
-    \]
-  \item the gravity reference, as the mean acceleration norm:
-    \[
-      g_{\mathrm{ref}}=\frac{1}{N}\sum_{i=1}^{N}\lVert\mathbf{a}_i\rVert
-    \]
-  \item the initial roll and pitch, from the mean acceleration vector
-    (yaw starts at 0), with $\bar{\mathbf{a}}=(\bar a_x,\bar a_y,\bar a_z)$ the
-    mean acceleration:
-    \[
-      \phi_0=\operatorname{atan2}(\bar a_y,\bar a_z),\qquad
-      \theta_0=\operatorname{atan2}\!\bigl(-\bar a_x,\sqrt{\bar
-      a_y^2+\bar a_z^2}\bigr)
-    \]
-\end{itemize}
 Calibration needs at least 50 valid reads. If it fails, the bias is zero,
 the gravity reference is 9.81 m/s$^2$, the initial attitude is zero and the
 \texttt{calibrated} flag stays false.
 
 \subsubsection{Attitude.}
 Attitude is obtained by integrating the bias-corrected gyro rates with
-Euler-rate kinematics, following the reference cited in the firmware
-\cite{UCAM-CL-TR-696}. Each step uses $\Delta t$ from the kernel tick
-counter, as $\Delta t=(t_k-t_{k-1})/f_{\mathrm{clk}}$, where $f_{\mathrm{clk}}$
-is \texttt{CONFIG\_SYS\_CLOCK\_TICKS\_PER\_SEC}. The first valid sample only
-sets the time reference. With bias-corrected body rates $(p,q,r)$:
-\[
-  q_r=q\sin\phi+r\cos\phi
-\]
+Euler-rate kinematics~\cite{UCAM-CL-TR-696}. Each step uses
+$\Delta t=(t_k-t_{k-1})/f_{\mathrm{clk}}$ from the kernel tick counter,
+where $f_{\mathrm{clk}}$ is \texttt{CONFIG\_SYS\_CLOCK\_TICKS\_PER\_SEC};
+the first valid sample only sets the time reference. With bias-corrected
+body rates $(p,q,r)$ and $q_r=q\sin\phi+r\cos\phi$:
 \[
   \dot\phi=p+q_r\tan\theta,\qquad
   \dot\theta=q\cos\phi-r\sin\phi,\qquad
   \dot\psi=\frac{q_r}{\cos\theta}
 \]
-Each angle is then advanced as $\phi_{k+1}=\phi_k+\dot\phi\,\Delta t$, and
-likewise for $\theta$ and $\psi$.
-\begin{itemize}
-  \item The cosine of the pitch is limited to 0.01 to avoid the singularity
-    at $\pm 90^\circ$.
-  \item Yaw is wrapped to $(-180^\circ, 180^\circ]$.
-  \item The published roll and pitch are relative to the initial tilt, so
-    they start at 0.
-\end{itemize}
+and each angle advances as $\phi_{k+1}=\phi_k+\dot\phi\,\Delta t$. The
+cosine of the pitch is limited to 0.01 to avoid the singularity at
+$\pm 90^\circ$, yaw is wrapped to $(-180^\circ, 180^\circ]$, and the
+published roll and pitch are relative to the initial tilt, so they start
+at 0.
 
 \subsubsection{Stillness detection and corrections.}
 The device is still when the rate is below 10 deg/s and the acceleration
 vector stays within 0.25 m/s$^2$ of its value at the start of the window
-for 25 consecutive samples (0.5 s):
-\[
-  \lVert\mathbf{a}-\mathbf{a}_{\mathrm{ref}}\rVert<0.25\ \mathrm{m/s^2},
-  \qquad \lVert\boldsymbol{\omega}\rVert<10^\circ/\mathrm{s}
-\]
-While still:
-\begin{itemize}
-  \item $\mathbf{v}\leftarrow\mathbf{0}$;
-  \item roll and pitch are reset to the
-    $\phi\leftarrow\operatorname{atan2}(a_y,a_z)$ and
-    $\theta\leftarrow\operatorname{atan2}(-a_x,\sqrt{a_y^2+a_z^2})$;
-  \item $g_{\mathrm{ref}}\leftarrow\lVert\mathbf{a}\rVert$;
-  \item if the rate is below 1 deg/s, the gyro bias moves toward the measured
-    rate with gain 0.002:
-    \[
-      \mathbf{b}_g\leftarrow\mathbf{b}_g+0.002\,(\boldsymbol{\omega}_{\mathrm{raw}}-\mathbf{b}_g)
-    \]
-\end{itemize}
+for 25 consecutive samples (0.5 s). While still, the velocity is set to
+zero, roll and pitch are reset to the accelerometer tilt (the expressions
+of $\phi_0$ and $\theta_0$ applied to the current sample),
+$g_{\mathrm{ref}}$ is set to $\lVert\mathbf{a}\rVert$, and, if the rate is
+below 1 deg/s, the gyro bias moves toward the measured rate,
+$\mathbf{b}_g\leftarrow\mathbf{b}_g+0.002\,(\boldsymbol{\omega}_{\mathrm{raw}}-\mathbf{b}_g)$.
 
 \subsubsection{Position and velocity.}
-Position is estimated by integrating the acceleration in the same
-loop. With $\mathbf{f}$ the measured
-body acceleration and $\mathbf{R}$ the body-to-world rotation (ZYX order,
-$c_x=\cos x$, $s_x=\sin x$):
-\[
-  \mathbf{R}=
-  \begin{pmatrix}
-    c_\psi c_\theta & c_\psi s_\theta s_\phi-s_\psi c_\phi & c_\psi
-    s_\theta c_\phi+s_\psi s_\phi                                            \\
-    s_\psi c_\theta & s_\psi s_\theta s_\phi+c_\psi c_\phi & s_\psi
-    s_\theta c_\phi-c_\psi s_\phi                                            \\
-    -s_\theta       & c_\theta s_\phi                      & c_\theta c_\phi
-  \end{pmatrix}
-\]
+Position is estimated in the same loop. The measured body acceleration
+$\mathbf{f}$ is rotated to the world frame with the ZYX rotation matrix
+$\mathbf{R}(\phi,\theta,\psi)$, gravity is removed, and the result is
+integrated twice, velocity first:
 \[
   \mathbf{a}_w=\mathbf{R}\,\mathbf{f}-g_{\mathrm{ref}}\,\mathbf{e}_z,\qquad
   \mathbf{v}_{k+1}=\mathbf{v}_k+\mathbf{a}_w\,\Delta t,\qquad
   \mathbf{p}_{k+1}=\mathbf{p}_k+\mathbf{v}_{k+1}\,\Delta t
 \]
-The velocity is updated before the position, so the position uses the new
-velocity.
 
 \subsubsection{Assumptions, drift and limitations.}
-\begin{itemize}
-  \item Only the gravity magnitude is calibrated. Per-axis accelerometer
-    offsets are not estimated, so any offset $\delta a$ is integrated
-    twice into position, giving an error
-    of $\tfrac12\,\delta a\,t^2$ after time $t$.
-  \item Between still windows, gyro bias error accumulates in roll and
-    pitch, so a bias error $\delta b$ gives an angle error of about
-    $\delta b\,t$.
-    There is no magnetometer, so yaw drifts without bound and the
-    heading used to rotate the acceleration is unreliable.
-  \item The zero-velocity update removes velocity error only when the device
-    is still. Position is therefore reliable only over short movements.
+\begin{itemize}[nosep]
+  \item Only the gravity magnitude is calibrated, so an accelerometer
+    offset $\delta a$ becomes a position error of $\tfrac12\,\delta a\,t^2$.
+    The zero-velocity update removes velocity error only when the device
+    is still, so position is reliable only over short movements.
+  \item Between still windows a bias error $\delta b$ gives an angle error
+    of about $\delta b\,t$. There is no magnetometer, so yaw drifts without
+    bound and the heading used to rotate the acceleration is unreliable.
   \item If an IMU read fails, the integration restarts on the next valid
     sample, so the gap is not integrated.
   \item The thresholds (0.25 m/s$^2$, 10 deg/s, 25 samples, 1 deg/s) are
@@ -508,7 +456,6 @@ $w_{31}$ is the weekday of the 31st. The drawback is that each firmware
 build is tied to one time zone; keeping UTC on the drone and converting at
 the ground station would allow one image for all regions.
 
-\subsubsection{TODO: Velocity/IMU.}
 \subsubsection{Main thread stack overflow.}
 With the main thread stack at 1024 bytes (\texttt{CONFIG\_MAIN\_STACK\_SIZE}),
 the firmware raised a stack overflow fault during execution. A

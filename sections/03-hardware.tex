@@ -85,10 +85,7 @@ The LDR breakout is a voltage divider read by ADC1 channel 5 (A0,
 PB1)~\cite{st_rm0453,zephyr_adc}, with 12-bit resolution (0 to 4095),
 gain 1 and the internal reference. Its \texttt{+} pin is driven from
 D2 (PB12), which powers the divider only during a read, with a 1\,ms
-settling delay. A pull-down resistor of about 100\,k$\Omega$ between
-A0 and GND keeps A0 near 0\,V when the breakout is disconnected; the
-firmware reports that as an invalid reading. Without it, A0 floats
-and the ADC returns an arbitrary value.
+settling delay.
 
 The firmware converts the raw ADC value to a percentage with
 \[
