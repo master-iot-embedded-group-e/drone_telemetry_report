@@ -121,8 +121,8 @@ new image into slot 1, \code{image state-write <hash>} marks it for
 test, and \code{image state-read} shows the state of both
 slots~\cite{zephyr_smp_group_1}.
 
-The new image confirms itself in \code{main()} (\code{src/main.c},
-lines 93--105); \code{boot_write_img_confirmed()} sets
+The new image confirms itself in \code{main()} (\code{src/main.c});
+\code{boot_write_img_confirmed()} sets
 \code{image_ok} in the trailer:
 
 \begin{lstlisting}[style=plaincode]
