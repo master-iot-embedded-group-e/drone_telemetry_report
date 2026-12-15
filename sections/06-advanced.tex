@@ -199,14 +199,16 @@ version 1.0.0. Each faulty image carries one deliberate defect
 
 \begin{itemize}
   \item The specification places ADVANCED MODE in the button sequence
-    between SIMU and TEST. Our update is not a separate mode: the SMP
+    between \texttt{SIMU} and \texttt{TEST}. Our update is not a
+    separate mode: the SMP
     server accepts uploads in every operating mode, and the planned
     UPDATE mode (long press, magenta LED) was not implemented.
   \item There is no independent watchdog (IWDG): an image that hangs
     during its test run is only reverted after a manual reset.
   \item Downgrade prevention was deliberately left out, to avoid
     adding more requirements and conditions, so an older image signed
-    with our key is accepted, so test images 0.13.0 to 0.16.0 were not rejected for being older than 1.0.1.
+    with our key is accepted, so test images 0.13.0 to 0.16.0 were
+    not rejected for being older than 1.0.1.
   \item The mechanism costs memory (Figure~\ref{fig:adv-flash}): the
     flash available to the application drops from 246 to 98~KiB, and
     13.33~KiB remain free (Section~\ref{sec:sw-resources}). According to

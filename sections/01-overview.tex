@@ -1,23 +1,51 @@
 \section{Overview and introduction}
 \label{sec:overview}
 
-A drone needs an on-board unit that knows its attitude, position and surroundings, decides whether it is at rest, flying or in trouble, and reports all of it to the ground. This project builds that telemetry tracker on a NUCLEO-WL55JC board under Zephyr~4.4.2. It reads an MPU6050 IMU, a PA6H GPS receiver, a Si7021 temperature and humidity sensor and an LDR, estimates roll, pitch and yaw by integrating the gyroscope, and classifies the drone as IDLE, FLYING or PROBLEM. It only observes: the sole output it drives is an RGB status LED.
+A drone needs an on-board unit that knows its attitude, position and
+surroundings, decides whether it is at rest, flying or in trouble,
+and reports all of it to the ground. This project builds that
+telemetry tracker on a NUCLEO-WL55JC board under Zephyr~4.4.2. It
+reads an MPU6050 IMU, a PA6H GPS receiver, a Si7021 temperature and
+humidity sensor and an LDR, estimates roll, pitch and yaw by
+integrating the gyroscope, and classifies the drone as \texttt{IDLE},
+\texttt{FLYING} or \texttt{PROBLEM}. It only observes: the sole
+output it drives is an RGB status LED.
 
-The button selects three operating modes: TEST prints every measurement for a human every 2\,s, NORMAL reports every 5\,s with 30\,s statistics and shows the state on the LED, and SIMU sends a fixed-format frame every 100\,ms that the course flight simulator accepts. As advanced extension, the group added secure firmware update: MCUboot only boots images signed with our key, new versions are uploaded over the serial port, and an image that does not confirm itself is rolled back.
+The button selects three operating modes: \texttt{TEST} prints every
+measurement for a human every 2\,s, \texttt{NORMAL} reports every
+5\,s with 30\,s statistics and shows the state on the LED, and
+\texttt{SIMU} sends a fixed-format frame every 100\,ms that the
+course flight simulator accepts. As advanced extension, the group
+added secure firmware update: MCUboot only boots images signed with
+our key, new versions are uploaded over the serial port, and an image
+that does not confirm itself is rolled back.
 
-After the project presentation on 30~November, we finished the pending fixes and released new firmware versions: the modes are now selected with button B1, as the specification requires, LDR readings outside the calibrated range are flagged as invalid, and the system power management policy is enabled. The secure update works in every operating mode, but no ADVANCED MODE was added to the button sequence (Table~\ref{tab:compliance}). The work is spread over the repositories of the group's GitHub organization used in this project listed in Table~\ref{tab:overview-repos}, with the submitted versions.
+After the project presentation on 30~November, we finished the
+pending fixes and released new firmware versions: the modes are now
+selected with button B1, as the specification requires, LDR readings
+outside the calibrated range are flagged as invalid, and the system
+power management policy is enabled. The secure update works in every
+operating mode, but no ADVANCED MODE was added to the button sequence
+(Table~\ref{tab:compliance}). The work is spread over the
+repositories of the group's GitHub organization used in this project
+listed in Table~\ref{tab:overview-repos}, with the submitted versions.
 
 \begin{table}[H]
   \centering
-  \caption{Repositories of the GitHub organization \texttt{master-iot-embedded-group-e}, all public.}
+  \caption{Repositories of the GitHub organization
+  \texttt{master-iot-embedded-group-e}, all public.}
   \label{tab:overview-repos}
   \begin{tabular}{@{}lll@{}}
     \toprule
     Repository & Content & Version used \\\midrule
-    \code{drone_telemetry} & Application firmware, CI and signed releases & \code{v1.0.2+0} \\
-    \code{zephyr-mpu6050-module} & MPU6050 driver as a west module~\cite{module_mpu6050} & \code{v0.3.0} \\
-    \code{zephyr-si7021-module} & Si7021 driver as a west module~\cite{module_si7021} & \code{v0.2.0} \\
-    \code{zephyr-pa6h-gps-module} & PA6H GPS driver as a west module~\cite{module_pa6h} & \code{v0.5.0} \\
+    \code{drone_telemetry} & Application firmware, CI and signed
+    releases & \code{v1.0.2+0} \\
+    \code{zephyr-mpu6050-module} & MPU6050 driver as a west
+    module~\cite{module_mpu6050} & \code{v0.3.0} \\
+    \code{zephyr-si7021-module} & Si7021 driver as a west
+    module~\cite{module_si7021} & \code{v0.2.0} \\
+    \code{zephyr-pa6h-gps-module} & PA6H GPS driver as a west
+    module~\cite{module_pa6h} & \code{v0.5.0} \\
     \code{drone_telemetry_report} & LaTeX sources of this report & -- \\
     \bottomrule
   \end{tabular}

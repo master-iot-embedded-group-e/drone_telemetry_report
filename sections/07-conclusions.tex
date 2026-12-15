@@ -1,12 +1,22 @@
 \section{Conclusions and future improvements}
 \label{sec:conclusions}
 
-The firmware meets the specification: the three operating modes keep their cadences, the tracker states and LED colours follow the defined thresholds, the SIMU frames are accepted by the course simulator, and a failed sensor or a missing GPS fix is flagged without stopping the output. The secure update works end to end, from the signed release built in CI to the rollback of a faulty image. The update is not an ADVANCED mode in the button sequence.
+The firmware meets the specification: the three operating modes keep
+their cadences, the tracker states and LED colours follow the defined
+thresholds, the \texttt{SIMU} frames are accepted by the course
+simulator, and a failed sensor or a missing GPS fix is flagged
+without stopping the output. The secure update works end to end, from
+the signed release built in CI to the rollback of a faulty image. The
+update is not an ADVANCED mode in the button sequence.
 
-The tests also show where the design is weakest, and suggest realistic improvements:
+The tests also show where the design is weakest, and suggest
+realistic improvements:
 \begin{itemize}[nosep]
-  \item Reject gyroscope samples above a rate limit, and refresh the bias whenever the board is at rest, so that neither a corrupted sample nor movement at boot leaves a permanent attitude error.
+  \item Reject gyroscope samples above a rate limit, and refresh the
+    bias whenever the board is at rest, so that neither a corrupted
+    sample nor movement at boot leaves a permanent attitude error.
   \item Add a magnetometer, or fuse GPS heading, to bound the yaw drift.
-  \item Detect a disconnected LDR with a pull-down resistor, and handle a blocked I2C bus with a bus recovery sequence.
+  \item Detect a disconnected LDR with a pull-down resistor, and
+    handle a blocked I2C bus with a bus recovery sequence.
   \item Add an independent watchdog and downgrade prevention to the update.
 \end{itemize}
