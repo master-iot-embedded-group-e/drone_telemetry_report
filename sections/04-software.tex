@@ -39,7 +39,8 @@ MCUmgr over UART are configured in \texttt{sysbuild.conf}
 (Section~\nameref{sec:advanced}).
 
 \subsubsection{Devicetree.}
-The overlays define the aliases used by the
+The common overlay \texttt{boards/nucleo\_wl55jc.overlay} defines the
+MCUmgr UART and the aliases used by the
 drivers~\cite{zephyr_dts_howtos,zephyr_board_nucleo_wl55jc}:
 \texttt{sw0} for the button, \texttt{red}, \texttt{green} and
 \texttt{blue} for the RGB LED~\cite{zephyr_gpio}, and the LDR as an
@@ -424,7 +425,7 @@ the flags to know whether a value is valid.
 \end{itemize}
 
 \subsubsection{Captured frame.}
-The frame below was captured from the board in SIMU mode without a GPS fix: \texttt{fix=0}, latitude, longitude and altitude are 0, and flags \texttt{00C2} set bit 1 (GPS\_INVALID) and the fixed bits 6 and 7. Section~\ref{sec:res-simu} validates the frames over time.
+The frame below was captured from the board in SIMU mode without a GPS fix: \texttt{fix=0}, latitude, longitude and altitude are 0, and flags \texttt{00C2} set bit 1 (GPS\_INVALID) and the fixed bits 6 and 7. The position and attitude values reflect the inertial drift described in Section~\ref{sec:sw-meas}. Section~\ref{sec:res-simu} validates the frames over time.
 \begin{lstlisting}[basicstyle=\ttfamily, breaklines=true,
   columns=fullflexible]
 $SIMU1,11723,0002876751,0,00,+00.000000,+000.000000,+00000.0,-0200.53,
