@@ -10,11 +10,15 @@ when there is something new to process.
 
 \subsubsection{Workspace topology.}
 The project uses the star topology (T2) of Zephyr's west
-workspaces~\cite{zephyr_workspaces}: the application repository is
-the manifest. Zephyr is imported with
-\texttt{import:}~\cite{zephyr_west_manifest}, and the three sensor
-drivers~\cite{module_mpu6050,module_si7021,module_pa6h} are pinned as
-separate projects under \texttt{modules/}.
+workspaces~\cite{zephyr_workspaces}: the application repository,
+\code{drone_telemetry}, is the manifest, and its \code{west.yml} lists
+everything needed to build it. Zephyr v4.4.2 is imported with
+\texttt{import:}~\cite{zephyr_west_manifest}, restricted by
+\texttt{name-allowlist} to the modules this board needs, and the three
+sensor drivers~\cite{module_mpu6050,module_si7021,module_pa6h} are
+separate repositories of the organization
+(Table~\ref{tab:overview-repos}), pinned by tag and checked out under
+\texttt{modules/}.
 
 \subsubsection{Project structure.}
 The repository is organized as follows:
