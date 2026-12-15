@@ -68,6 +68,23 @@ Table~\ref{tab:hw-pins} lists every pin used.
   \end{tabularx}
 \end{table}
 
+\begin{table}[H]
+  \centering
+  \caption{Si7021 commands used by the driver.}
+  \label{tab:hw-si7021-cmd}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Command & Code & Use \\\midrule
+    Measure relative humidity, no hold & \texttt{0xF5} & $\text{RH} =
+    125 \cdot \text{raw}/65536 - 6$ \\
+    Measure temperature, no hold & \texttt{0xF3} & $T = 175.72 \cdot
+    \text{raw}/65536 - 46.85$ \\
+    Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC
+    0xC9} & Device check at init \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.8\linewidth]{images/schematics.png}
@@ -116,23 +133,6 @@ no-hold measurement commands, waits 25\,ms for each conversion, and
 converts the 16-bit raw values as shown in
 Table~\ref{tab:hw-si7021-cmd}~\cite{module_si7021}. At initialisation
 it reads the electronic serial number to check the device.
-
-\begin{table}[H]
-  \centering
-  \caption{Si7021 commands used by the driver.}
-  \label{tab:hw-si7021-cmd}
-  \begin{tabular}{@{}lll@{}}
-    \toprule
-    Command & Code & Use \\\midrule
-    Measure relative humidity, no hold & \texttt{0xF5} & $\text{RH} =
-    125 \cdot \text{raw}/65536 - 6$ \\
-    Measure temperature, no hold & \texttt{0xF3} & $T = 175.72 \cdot
-    \text{raw}/65536 - 46.85$ \\
-    Read serial number (2 reads) & \texttt{0xFA 0x0F}, \texttt{0xFC
-    0xC9} & Device check at init \\
-    \bottomrule
-  \end{tabular}
-\end{table}
 
 \subsection{PA6H GPS receiver}
 The PA6H is connected to USART1 at 9600 baud, 8N1, without flow
@@ -201,7 +201,7 @@ Figure~\ref{fig:hw-photo} shows the assembled prototype.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.85\linewidth]{images/board.jpg}
+  \includegraphics[width=0.85\linewidth]{images/board.png}
   \captionsetup{width=0.85\linewidth}
   \caption{Photograph of the assembled prototype (under the IMU and
   Si7021 sensor there are connections for VCC, GND and I2C lines).}

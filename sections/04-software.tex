@@ -108,9 +108,9 @@ and what paces them.
       \node[font=\scriptsize, anchor=north west] at (5.15,-8.35)
       {loop, 1.2 s timeout};
       \draw[msg] (6,-9.2) -- (6.5,-9.2) -- (6.5,-9.5) -- (6,-9.5);
-      \node[lb] at (6.6,-9.35) {uart\_read()};
+      \node[lb] at (6.6,-9.35) {UART read};
       \draw[msg] (6,-9.8) -- (6.5,-9.8) -- (6.5,-10.1) -- (6,-10.1);
-      \node[lb] at (6.6,-9.95) {nmea\_parse()};
+      \node[lb] at (6.6,-9.95) {nmea parse};
       \draw[msg] (6,-10.7) -- (9,-10.7);
       \node[font=\scriptsize, anchor=south] at (7.35,-10.75)
       {gps\_snapshot\_set()};
@@ -475,6 +475,11 @@ the firmware raised a stack overflow fault during execution. A
 stacking error occurred, followed by a data access violation, and Zephyr halted
 the system (Figure~\ref{fig:sw-stack-overflow}). The stack was increased
 from 1024 to 2048 bytes to avoid this error.
+
+\subsubsection{Button bouncing.}
+During development the 60 ms software debounce was removed, because the
+board already had a hardware debouncing circuit. Later, one of the boards
+was found to bounce, so the 60 ms software delay was restored in the work item.
 
 \begin{figure}[htbp]
   \centering

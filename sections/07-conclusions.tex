@@ -16,7 +16,6 @@ realistic improvements:
     bias whenever the board is at rest, so that neither a corrupted
     sample nor movement at boot leaves a permanent attitude error.
   \item Add a magnetometer, or fuse GPS heading, to bound the yaw drift.
-  \item Detect a disconnected LDR with a pull-down resistor, and
-    handle a blocked I2C bus with a bus recovery sequence.
+  \item Detect a disconnected LDR.
   \item Add an independent watchdog and downgrade prevention to the update.
 \end{itemize}
